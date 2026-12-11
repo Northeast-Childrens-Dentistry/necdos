@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "Northeast Children's Dentistry"
+      }
+    ],
+    "Id": "NECD-Kids-on-Toothpaste-Inverse",
+    "Name": "NECD Kids on Toothpaste Inverse",
+    "License": "Proprietary, all rights reserved"
+  }
+}

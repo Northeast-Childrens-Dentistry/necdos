@@ -49,7 +49,8 @@ SCENES = {
     "NECD-Three-Kids-Standing": dict(card=(875, 205, 1816, 876), fill=YELLOW,
                                      art="3-kids-standing.svg", box=(1124, 354, 1564, 723)),
     "NECD-Kids-on-Toothpaste": dict(card=None, art="3-kids-on-toothpaste.svg",
-                                    box=(961, 266, 1758, 813)),
+                                    box=(961, 266, 1758, 813),
+                                    inverse_card=(900, 205, 1816, 876), fill=BLUE),
     "NECD-Girl-Walking-Dog": dict(card=(760, 180, 1816, 901), fill=PINK,
                                   art="girl-walking-dog.svg", box=(935, 345, 1584, 862)),
     "NECD-Reading-Boy": dict(card=(1000, 90, 1816, 991), fill=GREEN,
@@ -59,7 +60,7 @@ SCENES = {
     "NECD-Dentist-Chair": dict(card=(1000, 150, 1816, 931), fill=BLUE,
                                art="dentist-chair.svg", box=(1194, 309, 1627, 768)),
     "NECD-Logo-Cream": dict(card=(245, 250, 1676, 831), fill="#FFFFFF",
-                            art="bubble-color.svg", box=(597, 446, 1331, 642), logo=None),
+                            art="bubble-color.svg", box=(597, 446, 1331, 642), logo=None, pill=True),
     "NECD-Logo-Multicolor": dict(special="multicolor"),
 }
 
@@ -77,8 +78,41 @@ def img(src, x0, y0, x1, y1, cls="fit"):
             f'style="left:{x0}px;top:{y0}px;width:{x1 - x0}px;height:{y1 - y0}px">')
 
 
-def scene_html(s):
+PILL = (1010, 915, 1826, 1006)   # lower-right one-line wordmark pill
+
+
+def pill():
+    x0, y0, x1, y1 = PILL
+    return (f'<div class="abs card" style="left:{x0}px;top:{y0}px;width:{x1 - x0}px;'
+            f'height:{y1 - y0}px;border-radius:46px;background:{CREAM};display:flex;'
+            f'align-items:center;justify-content:center;font:400 40px Macan;'
+            f'color:{INK}">Northeast Children\u2019s Dentistry</div>')
+
+
+def inverse_html(s):
+    """Inverse: page in the card colour, cream card for the art, and the
+    wordmark + logo together in a cream panel the same height as the card."""
+    x0, y0, x1, y1 = s.get("inverse_card", s["card"])
+    left_card = x1 < 1200   # card on the left (Astronaut) puts the panel on the right
+    px0, px1 = (1376, 1816) if left_card else (104, 544)
+    parts = [f'<div class="abs" style="left:0;top:0;width:1920px;height:1080px;background:{s["fill"]}"></div>',
+             f'<div class="abs card" style="left:{x0}px;top:{y0}px;width:{x1 - x0}px;'
+             f'height:{y1 - y0}px;background:{CREAM}"></div>',
+             f'<div class="abs card" style="left:{px0}px;top:{y0}px;width:{px1 - px0}px;'
+             f'height:{y1 - y0}px;background:{CREAM}"></div>',
+             img(s["art"], *s["box"]),
+             f'<img class="abs" src="{(SRC / "wordmark-black.svg").as_uri()}" '
+             f'style="left:{px0 + 48}px;top:{y0 + 48}px;width:213px">',
+             f'<img class="abs" src="{(SRC / "bubble-color.svg").as_uri()}" '
+             f'style="left:{px0 + 48}px;top:{y1 - 48 - 94}px;width:{px1 - px0 - 96}px">']
+    return parts
+
+
+def scene_html(s, inverse=False):
     parts = []
+    if inverse:
+        parts = inverse_html(s)
+        return f"<!doctype html><html><head><style>{CSS}</style></head><body>{''.join(parts)}</body></html>"
     if s.get("special") == "multicolor":
         for i, c in enumerate([CORAL, BLUE, GREEN, YELLOW, PINK, BROWN]):
             parts.append(f'<div class="abs" style="left:{i*320}px;top:0;width:320px;'
@@ -96,9 +130,12 @@ def scene_html(s):
             parts.append(f'<div class="abs card" style="left:{x0}px;top:{y0}px;'
                          f'width:{x1 - x0}px;height:{y1 - y0}px;background:{s["fill"]}"></div>')
         parts.append(img(s["art"], *s["box"]))
-        wx, wy, ww = s.get("wordmark", WORDMARK)
-        parts.append(f'<img class="abs" src="{(SRC / "wordmark-black.svg").as_uri()}" '
-                     f'style="left:{wx}px;top:{wy}px;width:{ww}px">')
+        if s.get("pill"):
+            parts.append(pill())
+        else:
+            wx, wy, ww = s.get("wordmark", WORDMARK)
+            parts.append(f'<img class="abs" src="{(SRC / "wordmark-black.svg").as_uri()}" '
+                         f'style="left:{wx}px;top:{wy}px;width:{ww}px">')
         logo = s.get("logo", LOGO)
         if logo:
             lx, ly, lw = logo

@@ -1,0 +1,26 @@
+# Wallpapers
+
+`make-wallpapers.py` renders every NECD OS wallpaper from the approved brand SVGs in `src/`.
+
+`src/` holds copies of the approved art from the Official NECD Brand Toolkit in Figma (file `YKCWBzQgEF2IBO5SmVTwbv`), taken from necd-site's `src/assets/illustrations/` and `src/assets/logos/`. Use only approved art. When Figma changes, copy the new SVG over the one here (same file name) and re-run:
+
+```bash
+python3 branding/wallpapers/make-wallpapers.py
+```
+
+Needs Chrome or Chromium, `python-pillow` and `ffmpeg` with libjxl (Arch: `sudo pacman -S chromium python-pillow ffmpeg`).
+
+| Wallpaper | Art |
+|---|---|
+| NECD-Super-Kid | super-kid.svg |
+| NECD-Astronaut-Girl | astronaut-girl.svg |
+| NECD-Three-Kids-Standing | 3-kids-standing.svg |
+| NECD-Kids-on-Toothpaste (desktop default) | 3-kids-on-toothpaste.svg |
+| NECD-Girl-Walking-Dog | girl-walking-dog.svg |
+| NECD-Reading-Boy | reading-boy-1.svg |
+| NECD-Planet | planet.svg |
+| NECD-Dentist-Chair | dentist-chair.svg |
+| NECD-Logo-Cream | bubble-color.svg |
+| NECD-Logo-Multicolor (lock and login) | bubble-color.svg |
+
+Every wallpaper also uses `wordmark-black.svg` and/or `bubble-color.svg`; the pill on Logo-Multicolor is set in Macan Regular.

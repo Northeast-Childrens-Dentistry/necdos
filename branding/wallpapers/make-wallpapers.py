@@ -12,6 +12,7 @@ Needs: google-chrome (or chromium) for rendering, python3-pillow, ffmpeg with
 libjxl for the .jxl defaults. Layout is in a 1920x1080 coordinate space and
 rendered at 2x, so each wallpaper gets 3840x2160.png and 1920x1080.png.
 """
+import json
 import os
 import shutil
 import subprocess
@@ -41,19 +42,19 @@ LOGO = (96, 886, 340)           # x, y, width  (bottom-left bubble logo)
 # name: card (x0, y0, x1, y1) or None, card colour, art SVG, art box,
 #       wordmark/logo overrides
 SCENES = {
-    "NECD-Super-Kid": dict(card=(1040, 90, 1816, 991), fill=CORAL,
+    "NECD-Super-Kid": dict(inverse=True, card=(1040, 90, 1816, 991), fill=CORAL,
                            art="super-kid.svg", box=(1119, 284, 1740, 884)),
-    "NECD-Astronaut-Girl": dict(card=(105, 90, 901, 991), fill=BLUE,
+    "NECD-Astronaut-Girl": dict(inverse=True, card=(105, 90, 901, 991), fill=BLUE,
                                 art="astronaut-girl.svg", box=(206, 205, 789, 901),
                                 wordmark=(1052, 115, 213), logo=(1360, 875, 340)),
-    "NECD-Three-Kids-Standing": dict(card=(875, 205, 1816, 876), fill=YELLOW,
+    "NECD-Three-Kids-Standing": dict(inverse=True, card=(875, 205, 1816, 876), fill=YELLOW,
                                      art="3-kids-standing.svg", box=(1124, 354, 1564, 723)),
-    "NECD-Kids-on-Toothpaste": dict(card=None, art="3-kids-on-toothpaste.svg",
+    "NECD-Kids-on-Toothpaste": dict(inverse=True, card=None, art="3-kids-on-toothpaste.svg",
                                     box=(961, 266, 1758, 813),
                                     inverse_card=(900, 205, 1816, 876), fill=BLUE),
-    "NECD-Girl-Walking-Dog": dict(card=(760, 180, 1816, 901), fill=PINK,
+    "NECD-Girl-Walking-Dog": dict(inverse=True, card=(760, 180, 1816, 901), fill=PINK,
                                   art="girl-walking-dog.svg", box=(935, 345, 1584, 862)),
-    "NECD-Reading-Boy": dict(card=(1000, 90, 1816, 991), fill=GREEN,
+    "NECD-Reading-Boy": dict(inverse=True, card=(1000, 90, 1816, 991), fill=GREEN,
                              art="reading-boy-1.svg", box=(1115, 240, 1673, 889)),
     "NECD-Planet": dict(card=(865, 180, 1816, 901), fill=BROWN,
                         art="planet.svg", box=(1015, 335, 1664, 738)),
@@ -89,23 +90,28 @@ def pill():
             f'color:{INK}">Northeast Children\u2019s Dentistry</div>')
 
 
+def boxed(src, x, y, w, h, pad=28):
+    """Cream rounded box around an image placed at (x, y, w, h)."""
+    return (f'<div class="abs card" style="left:{x - pad}px;top:{y - pad}px;'
+            f'width:{w + 2 * pad}px;height:{h + 2 * pad}px;border-radius:24px;'
+            f'background:{CREAM}"></div>'
+            f'<img class="abs" src="{(SRC / src).as_uri()}" '
+            f'style="left:{x}px;top:{y}px;width:{w}px;height:{h}px">')
+
+
 def inverse_html(s):
-    """Inverse: page in the card colour, cream card for the art, and the
-    wordmark + logo together in a cream panel the same height as the card."""
+    """Inverse: page in the card colour, cream card for the art. The wordmark
+    and logo keep their positions from the regular version, each in its own
+    cream box."""
     x0, y0, x1, y1 = s.get("inverse_card", s["card"])
-    left_card = x1 < 1200   # card on the left (Astronaut) puts the panel on the right
-    px0, px1 = (1376, 1816) if left_card else (104, 544)
-    parts = [f'<div class="abs" style="left:0;top:0;width:1920px;height:1080px;background:{s["fill"]}"></div>',
-             f'<div class="abs card" style="left:{x0}px;top:{y0}px;width:{x1 - x0}px;'
-             f'height:{y1 - y0}px;background:{CREAM}"></div>',
-             f'<div class="abs card" style="left:{px0}px;top:{y0}px;width:{px1 - px0}px;'
-             f'height:{y1 - y0}px;background:{CREAM}"></div>',
-             img(s["art"], *s["box"]),
-             f'<img class="abs" src="{(SRC / "wordmark-black.svg").as_uri()}" '
-             f'style="left:{px0 + 48}px;top:{y0 + 48}px;width:213px">',
-             f'<img class="abs" src="{(SRC / "bubble-color.svg").as_uri()}" '
-             f'style="left:{px0 + 48}px;top:{y1 - 48 - 94}px;width:{px1 - px0 - 96}px">']
-    return parts
+    wx, wy, ww = s.get("wordmark", WORDMARK)
+    lx, ly, lw = s.get("logo", LOGO)
+    return [f'<div class="abs" style="left:0;top:0;width:1920px;height:1080px;background:{s["fill"]}"></div>',
+            f'<div class="abs card" style="left:{x0}px;top:{y0}px;width:{x1 - x0}px;'
+            f'height:{y1 - y0}px;background:{CREAM}"></div>',
+            img(s["art"], *s["box"]),
+            boxed("wordmark-black.svg", wx, wy, ww, round(ww * 155.6 / 220.512)),
+            boxed("bubble-color.svg", lx, ly, lw, round(lw * 41 / 149))]
 
 
 def scene_html(s, inverse=False):
@@ -168,11 +174,20 @@ def jxl(png, out):
 
 def main():
     with tempfile.TemporaryDirectory() as tmp:
-        for name, s in SCENES.items():
+        jobs = [(n, s, False) for n, s in SCENES.items()]
+        jobs += [(n + "-Inverse", s, True) for n, s in SCENES.items() if s.get("inverse")]
+        for name, s, inv in jobs:
             d = WALLS / name / "contents/images"
             d.mkdir(parents=True, exist_ok=True)
+            meta = WALLS / name / "metadata.json"
+            if not meta.exists():
+                pretty = name.replace("NECD-", "NECD ").replace("-", " ")
+                meta.write_text(json.dumps({"KPlugin": {
+                    "Authors": [{"Name": "Northeast Children's Dentistry"}],
+                    "Id": name, "Name": pretty,
+                    "License": "Proprietary, all rights reserved"}}, indent=2) + "\n")
             big = d / "3840x2160.png"
-            render(scene_html(s), big, tmp)
+            render(scene_html(s, inverse=inv), big, tmp)
             im = Image.open(big).convert("RGB")
             assert im.size == (3840, 2160), im.size
             im.save(big)
@@ -194,10 +209,11 @@ def main():
         print("default:", DEFAULT)
 
         # Contact sheet for review
-        names = list(SCENES)
+        names = [n for n, _, _ in jobs]
         thumbs = [Image.open(WALLS / n / "contents/images/1920x1080.png").resize((480, 270))
                   for n in names]
-        sheet = Image.new("RGB", (2 * 480 + 60, 5 * 270 + 120), CREAM)
+        rows = (len(names) + 1) // 2
+        sheet = Image.new("RGB", (2 * 480 + 60, rows * 290 + 20), CREAM)
         for i, t in enumerate(thumbs):
             sheet.paste(t, (20 + (i % 2) * 500, 20 + (i // 2) * 290))
         out = REPO / "docs/branding/wallpaper-contact-sheet.png"

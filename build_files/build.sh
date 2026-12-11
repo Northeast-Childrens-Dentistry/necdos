@@ -108,6 +108,7 @@ for f in /usr/share/wallpapers/Aurora/contents/images/3840x2160.jxl \
          /usr/share/wallpapers/NECD-Logo-Multicolor/contents/images/1920x1080.png \
          /usr/share/wallpapers/NECD-Kids-on-Toothpaste/contents/images/3840x2160.png \
          /usr/share/wallpapers/NECD-Logo-Multicolor/contents/images/3840x2160.png \
+         /usr/share/wallpapers/NECD-Super-Kid-Inverse/contents/images/1920x1080.png \
          /usr/share/backgrounds/default.jxl \
          /usr/share/plasma/plasma-welcome/intro-customization.desktop \
          /usr/share/necdos/logo.ans \

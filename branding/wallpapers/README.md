@@ -23,4 +23,6 @@ Needs Chrome or Chromium, `python-pillow` and `ffmpeg` with libjxl (Arch: `sudo 
 | NECD-Logo-Cream | bubble-color.svg |
 | NECD-Logo-Multicolor (lock and login) | bubble-color.svg |
 
+Scenes marked `inverse=True` (the six with kids) also get a `NECD-<Name>-Inverse` wallpaper: the card colour fills the screen, the art sits on a cream card, and the wordmark and logo stay in place, each in its own cream box. Logo-Cream and Logo-Multicolor show the name as a one-line pill at lower right.
+
 Every wallpaper also uses `wordmark-black.svg` and/or `bubble-color.svg`; the pill on Logo-Multicolor is set in Macan Regular.

@@ -55,6 +55,24 @@ for t in http https; do
     grep -qx "x-scheme-handler/$t=google-chrome.desktop" /usr/share/applications/kde-mimeapps.list || fail "KDE default browser $t"
 done
 
+# --- CareStack Desktop: Electron wrapper (app code in system_files/usr/lib/carestack-desktop/app) ---
+# Fedora has no Electron package, so ship the upstream runtime, checked against its published SHA256.
+# ponytail: pinned by hand; bump ELECTRON_VERSION + SHA from the release's SHASUMS256.txt for security fixes.
+ELECTRON_VERSION=45.7.0
+ELECTRON_SHA256=12d485d751fd7b301898d7186704f8826e639d9d246be12edc7f3bb0090e768d
+dnf5 install -y --setopt=install_weak_deps=False unzip libsecret
+curl -fL --retry 3 -o /tmp/electron.zip \
+    "https://github.com/electron/electron/releases/download/v${ELECTRON_VERSION}/electron-v${ELECTRON_VERSION}-linux-x64.zip"
+echo "${ELECTRON_SHA256}  /tmp/electron.zip" | sha256sum -c -
+rm -rf /usr/lib/carestack-desktop/electron
+unzip -q /tmp/electron.zip -d /usr/lib/carestack-desktop/electron
+rm -f /tmp/electron.zip
+[[ -x /usr/lib/carestack-desktop/electron/electron ]] || fail "electron runtime"
+[[ -s /usr/lib/carestack-desktop/app/index.js ]] || fail "carestack-desktop app"
+[[ -x /usr/bin/secret-tool ]] || fail "secret-tool (saved logins)"
+grep -qx '{"subdomain":"necdsa"}' /etc/carestack/config.json || fail "carestack practice lock"
+grep -q '^Exec=/usr/lib/carestack-desktop/electron/electron ' /usr/share/applications/necd-carestack.desktop || fail "carestack launcher"
+
 # Taskbar and launchers for the practice apps.
 for f in /usr/share/applications/necd-carestack.desktop /usr/share/applications/necd-iris.desktop \
          /usr/share/icons/hicolor/64x64/apps/necd-carestack.png /usr/share/icons/hicolor/64x64/apps/necd-iris.png; do

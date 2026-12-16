@@ -6,9 +6,8 @@ set -euo pipefail
 
 # Drop Aurora's wallpaper packs so NECD's replace them (the "Aurora" folder name is
 # hard-coded by the first-boot setup screen, so system_files ships NECD art under it).
-rm -rf /usr/share/wallpapers/Aurora /usr/share/wallpapers/aurora-wallpaper-* \
-  /usr/share/wallpapers/greg-rakozy-aurora /usr/share/wallpapers/jonatan-pie-aurora \
-  /usr/share/backgrounds/aurora
+# Clear the whole folder (upstream adds new packs over time); only NECD art ships.
+rm -rf /usr/share/wallpapers/* /usr/share/backgrounds/aurora
 # default.jxl/default-dark.jxl are upstream symlinks into that folder; cp will not write through a dangling link.
 rm -f /usr/share/backgrounds/default.jxl /usr/share/backgrounds/default-dark.jxl
 
@@ -115,6 +114,9 @@ for f in /usr/share/wallpapers/Aurora/contents/images/3840x2160.jxl \
          /usr/share/necdos/branding/logo.svg; do
   test -s "$f" || { echo "missing $f" >&2; exit 1; }
 done
+# No upstream or retired wallpapers: only Aurora/ (NECD art, name required by first boot) and NECD-*.
+leftover=$(ls /usr/share/wallpapers | grep -v -x -e Aurora -e 'NECD-.*' || true)
+[[ -z "$leftover" ]] || { echo "unexpected wallpapers: $leftover" >&2; exit 1; }
 grep -q NECD-Kids-on-Toothpaste /usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop/contents/plasmoidsetupscripts/org.kde.plasma.folder.js
 grep -qx "Name=Files" /usr/share/applications/org.kde.dolphin.desktop
 K=/usr/share/kde-settings/kde-profile/default/xdg/kglobalshortcutsrc

@@ -58,7 +58,7 @@ The pilot PC (Intel Core i3-7100, 8 GB RAM) is below the CPU baseline and its UE
 
 ## Living personal setup
 
-`ujust kevcops` applies Kevin's laptop setup: apps (Flatpak per-user first, Homebrew for CLI and dev tools, an Arch distrobox for apps with no Flatpak), NordVPN (layered, needs one restart and a second run), plasma-themer on Catppuccin, the Orchis-dark title bar, the floating dock and top bar, and VSCodium in place of VS Code. It fetches the newest script from `main` each run, so personal changes don't need an OS update. The manifest is the top of [kevcops.sh](system_files/usr/share/necdos/kevcops/kevcops.sh).
+`ujust kevcops` applies Kevin's laptop setup: apps (Flatpak per-user first, Homebrew for CLI and dev tools, an Arch distrobox for apps with no Flatpak), NordVPN (layered and applied live, no restart), plasma-themer on Catppuccin, the Orchis-dark title bar, the floating dock and top bar, and VSCodium in place of VS Code. It fetches the newest script from `main` each run, so personal changes don't need an OS update. The manifest is the top of [kevcops.sh](system_files/usr/share/necdos/kevcops/kevcops.sh).
 
 `ujust removekevcops` will reverse command-owned installations and settings using a persistent ledger, preserving preexisting resources, projects and personal settings/data. Removal is run manually; there is no automatic cleanup on shutdown.
 

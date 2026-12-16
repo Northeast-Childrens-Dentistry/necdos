@@ -75,11 +75,13 @@ undo() {
     themer)  systemctl --user disable --now plasma-themer-picker.service 2>/dev/null || true
              rm -rf "$id" "$HOME/.local/bin/themer" ;;
     kdebackup) [[ -f $id ]] && "$id.restore" "$id" || warn "KDE settings backup $id missing" ;;
-    nordvpn) sudo gpasswd -d "$USER" nordvpn 2>/dev/null || true
-             sudo systemctl disable --now nordvpnd 2>/dev/null || true
-             sudo rpm-ostree uninstall nordvpn nordvpn-gui || warn "rpm-ostree uninstall nordvpn"
-             sudo rm -f /etc/yum.repos.d/nordvpn.repo
-             echo "  NordVPN is removed after the next restart." ;;
+    nordvpn) sudo systemctl disable --now nordvpnd.socket nordvpnd.service 2>/dev/null || true
+             sudo rm -rf /etc/systemd/system/nordvpnd.socket.d /etc/systemd/system/sockets.target.wants/nordvpnd.socket
+             sudo gpasswd -d "$USER" nordvpn 2>/dev/null || true
+             sudo rpm-ostree uninstall --apply-live nordvpn nordvpn-gui 2>/dev/null ||
+               sudo rpm-ostree uninstall nordvpn nordvpn-gui || warn "rpm-ostree uninstall nordvpn"
+             sudo rm -f /etc/yum.repos.d/nordvpn.repo ;;
+    nordvpn-group) sudo groupdel nordvpn 2>/dev/null || true ;;
   esac
   disown_ "$kind" "$id"
 }
@@ -129,9 +131,18 @@ apply() {
   if [[ -d $DATA/pods ]] && ! owns pods -; then echo "  already installed; not managed"
   else curl -fsSL https://github.com/superultrainc/pods/releases/latest/download/install.sh | sh && own pods - || warn "Pods failed"; fi
 
-  say "NordVPN (host daemon; needs a restart the first time)"
+  say "NordVPN (host daemon, applied live: no restart)"
   if rpm -q nordvpn >/dev/null && ! owns nordvpn -; then echo "  already installed; not managed"
   elif ! owns nordvpn -; then
+    # nordvpnd allows users listed in the nordvpn group (it reads the group database, not the login
+    # session's groups), so adding the group up front works without logging out. The socket drop-in
+    # makes Kevin its owner, so this session can reach it before a re-login picks up the group.
+    getent group nordvpn >/dev/null || { sudo groupadd --system nordvpn && own nordvpn-group -; }
+    sudo usermod -aG nordvpn "$USER"
+    sudo mkdir -p /etc/systemd/system/nordvpnd.socket.d /etc/systemd/system/sockets.target.wants
+    printf '[Socket]\nSocketUser=%s\n' "$USER" | sudo tee /etc/systemd/system/nordvpnd.socket.d/kevcops.conf >/dev/null
+    # Enable by symlink: the unit file only exists once the package is live (or after a restart).
+    sudo ln -sf /usr/lib/systemd/system/nordvpnd.socket /etc/systemd/system/sockets.target.wants/nordvpnd.socket
     sudo tee /etc/yum.repos.d/nordvpn.repo >/dev/null <<'REPO'
 [nordvpn]
 name=NordVPN
@@ -140,11 +151,14 @@ enabled=1
 gpgcheck=1
 gpgkey=https://repo.nordvpn.com/gpg/nordvpn_public.asc
 REPO
-    sudo rpm-ostree install --idempotent nordvpn nordvpn-gui && own nordvpn - &&
-      echo "  Restart, then run 'ujust kevcops' again to start NordVPN." || warn "NordVPN layering failed"
-  elif rpm -q nordvpn >/dev/null; then   # active after the restart
-    getent group nordvpn >/dev/null && sudo usermod -aG nordvpn "$USER"
-    sudo systemctl enable --now nordvpnd
+    if sudo rpm-ostree install --idempotent --apply-live nordvpn nordvpn-gui; then
+      own nordvpn -
+      sudo systemctl daemon-reload && sudo systemctl start nordvpnd.socket && echo "  NordVPN is ready: nordvpn login"
+    elif rpm-ostree status --json | jq -e '.deployments[0].packages | index("nordvpn")' >/dev/null; then
+      # Live apply is refused when an OS update is already staged; it starts by itself after the restart.
+      own nordvpn -
+      echo "  NordVPN is installed and starts by itself after the next restart (an OS update is already waiting)."
+    else warn "NordVPN install failed"; fi
   fi
 
   say "plasma-themer ($THEME)"

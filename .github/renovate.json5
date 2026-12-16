@@ -6,6 +6,19 @@
 
   "rebaseWhen": "never",
 
+  // Shipped app copy; its package.json is not used to fetch Electron.
+  "ignorePaths": ["system_files/**"],
+
+  // Versions pinned in build scripts, marked with "# renovate: datasource=... depName=...".
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^build_files/.+\\.sh$/"],
+      "matchStrings": ["# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n[A-Z_]+_VERSION=(?<currentValue>\\S+)"],
+      "extractVersionTemplate": "^v?(?<version>.*)$",
+    },
+  ],
+
   "packageRules": [
     {
       "automerge": true,

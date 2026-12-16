@@ -57,13 +57,15 @@ done
 
 # --- CareStack Desktop: Electron wrapper (app code in system_files/usr/lib/carestack-desktop/app) ---
 # Fedora has no Electron package, so ship the upstream runtime, checked against its published SHA256.
-# ponytail: pinned by hand; bump ELECTRON_VERSION + SHA from the release's SHASUMS256.txt for security fixes.
+# Renovate opens a PR for each new Electron release (customManagers in .github/renovate.json5).
+# renovate: datasource=github-releases depName=electron/electron
 ELECTRON_VERSION=45.7.0
-ELECTRON_SHA256=12d485d751fd7b301898d7186704f8826e639d9d246be12edc7f3bb0090e768d
 dnf5 install -y --setopt=install_weak_deps=False unzip libsecret
-curl -fL --retry 3 -o /tmp/electron.zip \
-    "https://github.com/electron/electron/releases/download/v${ELECTRON_VERSION}/electron-v${ELECTRON_VERSION}-linux-x64.zip"
-echo "${ELECTRON_SHA256}  /tmp/electron.zip" | sha256sum -c -
+E=https://github.com/electron/electron/releases/download/v${ELECTRON_VERSION}
+curl -fL --retry 3 -o /tmp/electron.zip "$E/electron-v${ELECTRON_VERSION}-linux-x64.zip"
+# Checked against the release's own SHASUMS256.txt.
+curl -fsSL --retry 3 "$E/SHASUMS256.txt" | grep -E " \*?electron-v${ELECTRON_VERSION}-linux-x64.zip\$" \
+    | awk '{print $1"  /tmp/electron.zip"}' | sha256sum -c -
 rm -rf /usr/lib/carestack-desktop/electron
 unzip -q /tmp/electron.zip -d /usr/lib/carestack-desktop/electron
 rm -f /tmp/electron.zip

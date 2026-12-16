@@ -55,9 +55,11 @@ rename_app org.kde.kcalc KCalc "Calculator"
 
 ### Trust: require a valid NECD signature for the NECD image (cosign.pub), keeping upstream entries.
 python3 - <<'PY'
-import json
+import json, os
+# Fedora 45 ships the default policy in /usr/share/containers; /etc/containers/policy.json overrides it.
 p = "/etc/containers/policy.json"
-d = json.load(open(p))
+d = json.load(open(p if os.path.exists(p) else "/usr/share/containers/policy.json"))
+os.makedirs("/etc/containers", exist_ok=True)
 d["transports"].setdefault("docker", {})["ghcr.io/northeast-childrens-dentistry/necdos"] = [
     {"type": "sigstoreSigned", "keyPath": "/etc/pki/containers/necd.pub", "signedIdentity": {"type": "matchRepository"}}]
 json.dump(d, open(p, "w"), indent=2)

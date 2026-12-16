@@ -1,5 +1,5 @@
 # Aurora stable pinned by digest; Renovate bumps it after a 5-day soak.
-ARG BASE_IMAGE=ghcr.io/ublue-os/aurora:stable@sha256:ff8e14da269425529995a1dac043116246869d37b1233195068a68627dca1f6a
+ARG BASE_IMAGE=ghcr.io/ublue-os/aurora:stable@sha256:3bd7cdf44c7353619be534db03d382fe2da2bc144e06db97ae6dcdb76c8916b2
 
 # Allow build scripts to be referenced without being copied into the final image
 FROM scratch AS ctx

@@ -236,6 +236,16 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
           echo "$TOKEN" | sudo podman login ghcr.io -u "$ACTOR" --password-stdin
 
+      # PCs pull with the REGISTRY_AUTH baked into the image; prove that login works now, while the
+      # image is still reachable anonymously, so a bad token never strands PCs after it goes private.
+      - name: Check the PC registry login
+        if: github.event_name != 'pull_request'
+        env:
+          REGISTRY_AUTH: ${{ secrets.REGISTRY_AUTH }}
+        run: |
+          command -v skopeo || { sudo apt-get update && sudo apt-get install -y skopeo; }
+          skopeo inspect --creds "$REGISTRY_AUTH" --raw "docker://${IMAGE_REF}" >/dev/null
+
       - name: Verify signature
         run: cosign verify --key cosign.pub --new-bundle-format=false "${IMAGE_REF}"
 

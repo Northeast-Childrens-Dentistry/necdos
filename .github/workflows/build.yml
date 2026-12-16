@@ -29,8 +29,8 @@ jobs:
   build_push:
     name: Build and push image
     runs-on: ubuntu-26.04
-    # PRs get no environment, so they can never read the signing key.
-    environment: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' && 'release' || 'candidate') || '' }}
+    # Signing and registry secrets are repo secrets: GitHub Free has no environment secrets in private repos.
+    # Pushing and signing still only happen outside pull requests (see the `if:`s below).
 
     permissions:
       contents: read
@@ -46,9 +46,14 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           SIGNING_SECRET_PRESENT: ${{ secrets.SIGNING_SECRET != '' }}
+          REGISTRY_AUTH_PRESENT: ${{ secrets.REGISTRY_AUTH != '' }}
         run: |
           if [[ "${SIGNING_SECRET_PRESENT}" != "true" ]]; then
-            echo "::error::Configure SIGNING_SECRET in the release and candidate environments before publishing."
+            echo "::error::Configure the SIGNING_SECRET repo secret before publishing."
+            exit 1
+          fi
+          if [[ "${REGISTRY_AUTH_PRESENT}" != "true" ]]; then
+            echo "::error::Configure the REGISTRY_AUTH repo secret (user:read-only PAT) before publishing: PCs need it to pull the private image."
             exit 1
           fi
 
@@ -93,6 +98,8 @@ jobs:
       # This actually builds the container image
       - name: Build Image
         id: build-image
+        env:
+          REGISTRY_AUTH: ${{ secrets.REGISTRY_AUTH }}
         run: |
           just build \
             ${IMAGE_NAME} \
@@ -199,6 +206,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      packages: read
     env:
       IMAGE_REF: ${{ needs.build_push.outputs.image }}@${{ needs.build_push.outputs.digest }}
     steps:
@@ -219,7 +227,15 @@ jobs:
         with:
           cosign-release: 'v3.1.2'
 
-      # No registry login: this also proves anonymous clients can pull and verify.
+      # The image is private: log in (cosign) and as root (bootc-image-builder pulls with sudo podman).
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          echo "$TOKEN" | sudo podman login ghcr.io -u "$ACTOR" --password-stdin
+
       - name: Verify signature
         run: cosign verify --key cosign.pub --new-bundle-format=false "${IMAGE_REF}"
 

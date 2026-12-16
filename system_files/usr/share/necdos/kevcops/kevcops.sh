@@ -3,7 +3,8 @@
 # Usage: kevcops.sh apply | remove
 # Run through `ujust kevcops` / `ujust removekevcops`, which fetch the newest copy of this file.
 #
-# Order of preference for apps: Flatpak (per-user) > Homebrew (CLI) > Arch distrobox (no Flatpak exists).
+# Order of preference for apps: Flatpak (Flathub, then a release bundle) > RPM (rpm-ostree, applied live)
+# > anything else (AppImage, per-user installer). CLI tools come from Homebrew.
 # Everything installed here is written to a ledger, and `remove` undoes only ledger entries, newest
 # first, so apps or settings that existed before the first run are left alone.
 set -euo pipefail
@@ -25,11 +26,26 @@ BREWS=(
   # dev stacks
   uv pyenv go node php dotnet postgresql@17 mariadb
 )
-BOX=kevcops-arch
-BOX_PACMAN=(alacritty inter-font ttf-jetbrains-mono ttf-jetbrains-mono-nerd pop-icon-theme intel-oneapi-toolkit)
-BOX_AUR=(penguin-mail-bin claude-desktop cursor-bin figma-linux-next-bin figma-linux-font-helper photocraft-bin
-         whatsapp-linux-desktop-bin)
-BOX_EXPORT=(alacritty "${BOX_AUR[@]}")   # packages whose launchers appear in the app menu
+# Flatpak bundles from GitHub releases (not on Flathub): app id|repo|asset regex
+BUNDLES=(
+  "io.github.c9dev.penguin-mail|c9dev/penguin-mail|x86_64\\.flatpak$"
+  "ai.storyteller.photocraft|storytold/photocraft|linux-x86_64\\.flatpak$"
+  "app.borys.FigmaLinuxNext|arximus88/figma-linux-next|linux_x64\\.flatpak$"
+  # serves local fonts to Figma (browser and figma-linux-next) on 127.0.0.1:44950
+  "io.github.hominluo.FigmaFontAgent|hominluo/figma-font-installer-for-linux|x86_64\\.flatpak$"
+)
+# Layered with rpm-ostree --apply-live (no restart). Repo packages update with the OS.
+REPO_RPMS=(alacritty rsms-inter-fonts jetbrains-mono-fonts-all pop-icon-theme)
+# Standalone RPMs (no repo): name|source. Each run installs a newer release if there is one.
+URL_RPMS=(
+  "cursor|https://api2.cursor.sh/updates/download/golden/linux-x64-rpm/cursor/latest"
+  "claude-desktop-unofficial|github:aaddrick/claude-desktop-debian:x86_64\\.rpm$"
+)
+WHATSAPP=sayedulsayem/whatsapp-linux-desktop   # ships only an AppImage
+NERD_FONT=JetBrainsMono
+# Intel's per-user offline installer, pinned (same file and checksum as Arch's intel-oneapi-toolkit).
+ONEAPI_URL=https://registrationcenter-download.intel.com/akdlm/IRC_NAS/c9c3d3e3-ddb4-490e-bb41-6e9041ba32a7/intel-oneapi-toolkit-2026.0.1.27_offline.sh
+ONEAPI_SHA256=30231d00de0108892ea6d50e785091b40cb8790bb006bca5e4f5e64735a33cfa
 CODIUM_EXTENSIONS=(anthropic.claude-code redhat.vscode-yaml github.vscode-github-actions expo.vscode-expo-tools
                    ms-python.python ms-python.debugpy ms-toolsai.jupyter openai.chatgpt)
 THEME=catppuccin
@@ -48,7 +64,25 @@ owns() { grep -qxF "$1 $2" "$LEDGER"; }
 own()  { owns "$1" "$2" || echo "$1 $2" >> "$LEDGER"; }
 disown_() { grep -vxF "$1 $2" "$LEDGER" > "$LEDGER.tmp" || true; mv "$LEDGER.tmp" "$LEDGER"; }
 inlist() { local x=$1; shift; printf '%s\n' "$@" | grep -qxF "$x"; }
-box() { distrobox enter -n "$BOX" -- bash -c "$1"; }
+fetch() { curl -fL --retry 3 -o "$2" "$1"; }   # curl's meter shows progress and speed
+gh_asset() {  # newest release asset of <repo> whose name matches <regex>
+  curl -fsSL "https://api.github.com/repos/$1/releases/latest" |
+    jq -r --arg re "$2" '[.assets[] | select(.name|test($re)) | .browser_download_url][0] // empty'
+}
+resolve() {  # source -> concrete download URL (redirects followed, so it names the version)
+  if [[ $1 == github:* ]]; then IFS=: read -r _ repo re <<<"$1"; gh_asset "$repo" "$re"
+  else curl -fsIL -o /dev/null -w '%{url_effective}' "$1"; fi
+}
+src_is() { [[ $(cat "$STATE/src-$1" 2>/dev/null) == "$2" ]]; }   # last installed download of <name>
+bundle_ids() { local b; for b in "${BUNDLES[@]}"; do echo "${b%%|*}"; done; }
+RPM_REMOVE=()
+flush_rpms() {  # one rpm-ostree transaction for every queued removal
+  ((${#RPM_REMOVE[@]})) || return 0
+  sudo rpm-ostree uninstall --apply-live "${RPM_REMOVE[@]}" 2>/dev/null ||
+    { sudo rpm-ostree uninstall "${RPM_REMOVE[@]}" && echo "  ${RPM_REMOVE[*]}: removed after the next restart"; } ||
+    warn "rpm-ostree uninstall ${RPM_REMOVE[*]}"
+  RPM_REMOVE=()
+}
 
 # Copy a bundled asset dir into place, unless something we don't own is already there.
 put() {  # put <src> <dest>
@@ -62,10 +96,7 @@ undo() {
   case $kind in
     flatpak) flatpak uninstall --user -y --noninteractive "$id" || warn "flatpak $id" ;;
     brew)    "$BREW" uninstall "$id" || warn "brew $id" ;;
-    boxpkg)  box "sudo pacman -Rns --noconfirm $id" || warn "box package $id" ;;
-    box)     distrobox enter -n "$BOX" -- distrobox-export --delete --app '*' >/dev/null 2>&1 || true
-             rm -f "$DATA"/applications/"$BOX"-*.desktop
-             distrobox rm -f "$BOX" || warn "distrobox $BOX" ;;
+    rpm)     RPM_REMOVE+=("$id"); rm -f "$STATE/src-$id" ;;   # flush_rpms removes them together
     path)    rm -rf -- "$id" ;;
     pip)     python3 -m pip uninstall -y "$id" >/dev/null || warn "pip $id" ;;
     pods)    systemctl --user disable --now podsd.service 2>/dev/null || true
@@ -75,11 +106,9 @@ undo() {
     themer)  systemctl --user disable --now plasma-themer-picker.service 2>/dev/null || true
              rm -rf "$id" "$HOME/.local/bin/themer" ;;
     kdebackup) [[ -f $id ]] && "$id.restore" "$id" || warn "KDE settings backup $id missing" ;;
-    nordvpn) sudo systemctl disable --now nordvpnd.socket nordvpnd.service 2>/dev/null || true
+    nordvpn-setup) sudo systemctl disable --now nordvpnd.socket nordvpnd.service 2>/dev/null || true
              sudo rm -rf /etc/systemd/system/nordvpnd.socket.d /etc/systemd/system/sockets.target.wants/nordvpnd.socket
              sudo gpasswd -d "$USER" nordvpn 2>/dev/null || true
-             sudo rpm-ostree uninstall --apply-live nordvpn nordvpn-gui 2>/dev/null ||
-               sudo rpm-ostree uninstall nordvpn nordvpn-gui || warn "rpm-ostree uninstall nordvpn"
              sudo rm -f /etc/yum.repos.d/nordvpn.repo ;;
     nordvpn-group) sudo groupdel nordvpn 2>/dev/null || true ;;
   esac
@@ -90,6 +119,8 @@ undo() {
 apply() {
   say "Flatpaks (per user, from Flathub)"
   flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+  local tmp; tmp=$(mktemp -d -p "${XDG_CACHE_HOME:-$HOME/.cache}")   # not /tmp: oneAPI alone is GBs
+  trap 'rm -rf "$tmp"' EXIT
   for id in "${FLATPAKS[@]}"; do
     if flatpak info "$id" >/dev/null 2>&1; then owns flatpak "$id" || echo "  $id already installed; not managed"; continue; fi
     flatpak install --user -y --noninteractive flathub "$id" && own flatpak "$id" || warn "flatpak $id failed"
@@ -102,38 +133,20 @@ apply() {
     "$BREW" install "$f" && own brew "$f" || warn "brew $f failed"
   done
 
-  say "Arch distrobox for apps with no Flatpak ($BOX)"
-  if ! distrobox list --no-color 2>/dev/null | grep -qw "$BOX"; then
-    distrobox create -Y -n "$BOX" -i docker.io/library/archlinux:latest && own box "$BOX"
-  fi
-  box "sudo pacman -Syu --needed --noconfirm base-devel git ${BOX_PACMAN[*]}"
-  box 'command -v yay >/dev/null || { d=$(mktemp -d) && git clone -q https://aur.archlinux.org/yay-bin.git "$d" && cd "$d" && makepkg -si --noconfirm; }'
-  box "yay -S --needed --noconfirm ${BOX_AUR[*]}"
-  for p in "${BOX_PACMAN[@]}" "${BOX_AUR[@]}"; do own boxpkg "$p"; done
-  for p in "${BOX_EXPORT[@]}"; do
-    box "pacman -Qlq $p | grep '^/usr/share/applications/.*\.desktop$'" | while read -r d; do
-      box "distrobox-export --app '$d'" >/dev/null || warn "export $d"
-    done
+  say "Flatpak bundles from GitHub releases"
+  local b id repo re url
+  for b in "${BUNDLES[@]}"; do
+    IFS='|' read -r id repo re <<<"$b"
+    if flatpak info "$id" >/dev/null 2>&1 && ! owns flatpak "$id"; then echo "  $id already installed; not managed"; continue; fi
+    url=$(gh_asset "$repo" "$re") && [[ -n $url ]] || { warn "no release found for $repo"; continue; }
+    src_is "$id" "$url" && continue
+    fetch "$url" "$tmp/$id.flatpak" &&
+      flatpak install --user -y --noninteractive --reinstall --bundle "$tmp/$id.flatpak" &&
+      { own flatpak "$id"; echo "$url" > "$STATE/src-$id"; } || warn "$id failed"
   done
 
-  say "Fonts and cursor (Inter, JetBrains Mono, Pop) from the distrobox"
-  rm -rf "$DATA/fonts/kevcops"; mkdir -p "$DATA/fonts/kevcops"; own path "$DATA/fonts/kevcops"
-  box "pacman -Qlq inter-font ttf-jetbrains-mono ttf-jetbrains-mono-nerd | grep -E '\.(ttf|otf)$' | xargs -r cp -t '$DATA/fonts/kevcops'"
-  fc-cache -f "$DATA/fonts/kevcops" >/dev/null
-  box "mkdir -p /tmp/pop && cp -r /usr/share/icons/Pop/cursors /usr/share/icons/Pop/index.theme /tmp/pop/" &&
-    put /tmp/pop "$DATA/icons/$CURSOR"; rm -rf /tmp/pop
-
-  say "Claude Code (official installer)"
-  if command -v claude >/dev/null && ! owns claude -; then echo "  already installed; not managed"
-  else curl -fsSL https://claude.ai/install.sh | bash && own claude - || warn "Claude Code failed"; fi
-
-  say "Pods (AirPods widget, official installer)"
-  if [[ -d $DATA/pods ]] && ! owns pods -; then echo "  already installed; not managed"
-  else curl -fsSL https://github.com/superultrainc/pods/releases/latest/download/install.sh | sh && own pods - || warn "Pods failed"; fi
-
-  say "NordVPN (host daemon, applied live: no restart)"
-  if rpm -q nordvpn >/dev/null && ! owns nordvpn -; then echo "  already installed; not managed"
-  elif ! owns nordvpn -; then
+  say "System packages (rpm-ostree, applied live: no restart)"
+  if ! rpm -q nordvpn >/dev/null; then
     # nordvpnd allows users listed in the nordvpn group (it reads the group database, not the login
     # session's groups), so adding the group up front works without logging out. The socket drop-in
     # makes Kevin its owner, so this session can reach it before a re-login picks up the group.
@@ -151,15 +164,89 @@ enabled=1
 gpgcheck=1
 gpgkey=https://repo.nordvpn.com/gpg/nordvpn_public.asc
 REPO
-    if sudo rpm-ostree install --idempotent --apply-live nordvpn nordvpn-gui; then
-      own nordvpn -
-      sudo systemctl daemon-reload && sudo systemctl start nordvpnd.socket && echo "  NordVPN is ready: nordvpn login"
-    elif rpm-ostree status --json | jq -e '.deployments[0].packages | index("nordvpn")' >/dev/null; then
-      # Live apply is refused when an OS update is already staged; it starts by itself after the restart.
-      own nordvpn -
-      echo "  NordVPN is installed and starts by itself after the next restart (an OS update is already waiting)."
-    else warn "NordVPN install failed"; fi
+    own nordvpn-setup -
   fi
+  local add=() names=() swap=() p name src
+  for p in "${REPO_RPMS[@]}" nordvpn nordvpn-gui; do
+    if rpm -q "$p" >/dev/null; then owns rpm "$p" || echo "  $p already installed; not managed"
+    else add+=("$p"); names+=("$p"); fi
+  done
+  for p in "${URL_RPMS[@]}"; do
+    IFS='|' read -r name src <<<"$p"
+    if rpm -q "$name" >/dev/null && ! owns rpm "$name"; then echo "  $name already installed; not managed"; continue; fi
+    url=$(resolve "$src") && [[ -n $url ]] || { warn "can't find the newest $name"; continue; }
+    src_is "$name" "$url" && continue
+    fetch "$url" "$tmp/$name.rpm" || { warn "$name download failed"; continue; }
+    rpm -q "$name" >/dev/null && swap+=("$name")
+    add+=("$tmp/$name.rpm"); names+=("$name"); echo "$url" > "$tmp/$name.src"
+  done
+  local live=0 ok=0
+  if ((${#swap[@]})); then   # upgrading a standalone RPM can't be applied live
+    local args=(); for p in "${add[@]}"; do args+=("--install=$p"); done
+    sudo rpm-ostree uninstall "${swap[@]}" "${args[@]}" && ok=1
+  elif ((${#add[@]})); then
+    if sudo rpm-ostree install --idempotent --apply-live "${add[@]}"; then ok=1 live=1
+    # Live apply is refused when an OS update is already staged; then it all lands at the next restart.
+    elif sudo rpm-ostree install --idempotent "${add[@]}"; then ok=1; fi
+  fi
+  if ((ok)); then
+    for name in "${names[@]}"; do
+      own rpm "$name"; [[ -f $tmp/$name.src ]] && mv "$tmp/$name.src" "$STATE/src-$name"
+    done
+    if ((live)); then
+      inlist nordvpn "${names[@]}" && sudo systemctl daemon-reload && sudo systemctl start nordvpnd.socket &&
+        echo "  NordVPN is ready: nordvpn login"
+    else echo "  These apply at the next restart: ${names[*]}"; fi
+  elif ((${#add[@]})); then warn "rpm-ostree install failed: ${names[*]}"; fi
+
+  say "WhatsApp (AppImage, unpacked per user)"
+  local wa=$DATA/whatsapp-linux-desktop
+  if [[ -e $wa ]] && ! owns path "$wa"; then echo "  already installed; not managed"
+  elif url=$(gh_asset "$WHATSAPP" 'x86_64\.AppImage$') && [[ -n $url ]] && ! src_is whatsapp "$url"; then
+    fetch "$url" "$tmp/wa.AppImage" && chmod +x "$tmp/wa.AppImage" &&
+      (cd "$tmp" && ./wa.AppImage --appimage-extract >/dev/null) && {
+        rm -rf "$wa"; mv "$tmp/squashfs-root" "$wa"; own path "$wa"
+        local icon; icon=$(ls "$wa"/*.png 2>/dev/null | head -n1)
+        mkdir -p "$DATA/applications"
+        printf '[Desktop Entry]\nType=Application\nName=WhatsApp\nExec=%s/AppRun %%U\nIcon=%s\nCategories=Network;Chat;\nStartupWMClass=whatsapp-linux-desktop\n' \
+          "$wa" "${icon:-whatsapp}" > "$DATA/applications/whatsapp-linux-desktop.desktop"
+        own path "$DATA/applications/whatsapp-linux-desktop.desktop"; echo "$url" > "$STATE/src-whatsapp"
+      } || warn "WhatsApp failed"
+  fi
+
+  say "Figma font agent: start now and with every login"
+  local fa=io.github.hominluo.FigmaFontAgent auto=$HOME/.config/autostart/io.github.hominluo.FigmaFontAgent.desktop
+  if owns flatpak "$fa"; then
+    [[ -e $auto ]] || { mkdir -p "$(dirname "$auto")"
+      cp "$DATA/flatpak/exports/share/applications/$fa.desktop" "$auto" && own path "$auto"; }
+    curl -fs -o /dev/null http://127.0.0.1:44950/figma/version || setsid -f flatpak run "$fa" >/dev/null 2>&1
+    echo "  Connect Figma once per browser: see github.com/hominluo/figma-font-installer-for-linux#use-it-with-figma"
+  fi
+
+  say "$NERD_FONT Nerd Font"
+  local fonts=$DATA/fonts/kevcops
+  if url=$(gh_asset ryanoasis/nerd-fonts "^$NERD_FONT\\.tar\\.xz$") && [[ -n $url ]] && ! src_is nerdfont "$url"; then
+    fetch "$url" "$tmp/nf.tar.xz" && rm -rf "$fonts" && mkdir -p "$fonts" && tar xJf "$tmp/nf.tar.xz" -C "$fonts" &&
+      { own path "$fonts"; fc-cache -f "$fonts" >/dev/null; echo "$url" > "$STATE/src-nerdfont"; } || warn "Nerd Font failed"
+  fi
+
+  say "Intel oneAPI (per-user, ~/intel)"
+  if [[ -e $HOME/intel ]] && ! owns path "$HOME/intel"; then echo "  ~/intel already exists; not managed"
+  elif ! owns path "$HOME/intel"; then
+    echo "  Large download (several GB)."
+    fetch "$ONEAPI_URL" "$tmp/oneapi.sh" && echo "$ONEAPI_SHA256  $tmp/oneapi.sh" | sha256sum -c --quiet - &&
+      sh "$tmp/oneapi.sh" -f "$tmp/oneapi" -a --silent --eula accept --install-dir "$HOME/intel/oneapi" &&
+      own path "$HOME/intel" && echo "  Use it with: source ~/intel/oneapi/setvars.sh" || warn "oneAPI failed"
+    rm -rf "$tmp/oneapi.sh" "$tmp/oneapi"
+  fi
+
+  say "Claude Code (official installer)"
+  if command -v claude >/dev/null && ! owns claude -; then echo "  already installed; not managed"
+  else curl -fsSL https://claude.ai/install.sh | bash && own claude - || warn "Claude Code failed"; fi
+
+  say "Pods (AirPods widget, official installer)"
+  if [[ -d $DATA/pods ]] && ! owns pods -; then echo "  already installed; not managed"
+  else curl -fsSL https://github.com/superultrainc/pods/releases/latest/download/install.sh | sh && own pods - || warn "Pods failed"; fi
 
   say "plasma-themer ($THEME)"
   local src=$DATA/plasma-themer-src
@@ -227,12 +314,11 @@ JSON
   say "KDE: dock and top bar"
   local pins=(applications:org.kde.dolphin.desktop preferred://browser)
   local d
-  for app in Alacritty io.github.c9dev.PenguinMail; do
-    d=$(ls "$DATA"/applications/"$BOX"-*"$app"*.desktop 2>/dev/null | head -n1) && pins+=("applications:$(basename "$d")")
-  done
+  d=$(ls /usr/share/applications/*[Aa]lacritty*.desktop 2>/dev/null | head -n1) && pins+=("applications:$(basename "$d")")
+  pins+=(applications:io.github.c9dev.penguin-mail.desktop)
   pins+=(applications:org.mozilla.Thunderbird.desktop applications:systemsettings.desktop
          applications:necd-carestack.desktop applications:com.vscodium.codium.desktop)
-  d=$(ls "$DATA"/applications/"$BOX"-*whatsapp*.desktop 2>/dev/null | head -n1) && pins+=("applications:$(basename "$d")")
+  pins+=(applications:whatsapp-linux-desktop.desktop)
   pins+=(applications:com.github.IsmaelMartinez.teams_for_linux.desktop)
   local IFS=,
   if qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
@@ -250,20 +336,21 @@ reconcile() {
   local kind id
   while read -r kind id; do
     case $kind in
-      flatpak) inlist "$id" "${FLATPAKS[@]}" || { say "No longer listed: $id"; undo flatpak "$id"; } ;;
+      flatpak) inlist "$id" "${FLATPAKS[@]}" $(bundle_ids) || { say "No longer listed: $id"; undo flatpak "$id"; } ;;
       brew)    inlist "$id" "${BREWS[@]}"    || { say "No longer listed: $id"; undo brew "$id"; } ;;
-      boxpkg)  inlist "$id" "${BOX_PACMAN[@]}" "${BOX_AUR[@]}" || { say "No longer listed: $id"; undo boxpkg "$id"; } ;;
+      rpm)     inlist "$id" "${REPO_RPMS[@]}" nordvpn nordvpn-gui "${URL_RPMS[@]%%|*}" || { say "No longer listed: $id"; undo rpm "$id"; } ;;
     esac
   done < <(cat "$LEDGER")
+  flush_rpms
 }
 
 remove() {
   say "Removing what kevcops installed (newest first)"
   local kind id
   while read -r kind id; do
-    [[ $kind == boxpkg ]] && continue   # removing the box removes these
     echo "  - $kind $id"; undo "$kind" "$id"
   done < <(tac "$LEDGER")
+  flush_rpms
   rm -rf "$STATE" "$DATA/kevcops"
   systemctl --user restart plasma-plasmashell.service 2>/dev/null || true
   qdbus org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true

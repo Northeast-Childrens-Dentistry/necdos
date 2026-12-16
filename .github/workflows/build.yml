@@ -10,6 +10,9 @@ on:
     paths-ignore:
       - "**.md"
       - "docs/**"
+  # Weekly rebuild so Fedora/Aurora-independent pieces (Chrome, KDE app RPMs) stay current.
+  schedule:
+    - cron: "0 7 * * 1"   # Mondays 07:00 UTC
   workflow_dispatch:
     inputs:
       force_fail:

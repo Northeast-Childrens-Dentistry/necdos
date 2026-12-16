@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Category": "System Information",
+        "Description": "Claude and ChatGPT/Codex 5-hour and weekly usage limits",
+        "Icon": "utilities-system-monitor",
+        "Id": "org.kde.plasma.aiusage",
+        "License": "GPL-3.0-or-later",
+        "Name": "AI Usage (Claude + ChatGPT)",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

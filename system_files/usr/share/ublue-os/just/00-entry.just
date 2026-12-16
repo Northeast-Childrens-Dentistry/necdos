@@ -81,6 +81,16 @@ install-ms-fonts:
     fc-match "Times New Roman" | grep -qi '^times' || { echo "Times New Roman was not picked up by the font system."; exit 1; }
     echo "Installed Arial and Times New Roman. Restart open apps to see them."
 
+# Kevin's personal setup: apps, dock, top bar, title bar and theme (fetches the newest version)
+kevcops:
+    #!/usr/bin/bash
+    exec /usr/libexec/necd/kevcops apply
+
+# Undo everything `ujust kevcops` installed or changed; keeps your files, app data and logins
+removekevcops:
+    #!/usr/bin/bash
+    exec /usr/libexec/necd/kevcops remove
+
 [private]
 aurora-cli:
     #!/usr/bin/bash

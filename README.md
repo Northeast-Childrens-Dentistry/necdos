@@ -58,7 +58,7 @@ The pilot PC (Intel Core i3-7100, 8 GB RAM) is below the CPU baseline and its UE
 
 ## Living personal setup
 
-`ujust kevcops` will apply the current trusted personal configuration: Aurora developer tools, figma-linux-next, NordVPN and MeshLab Flatpak. The entry point should obtain a verified versioned setup without waiting for an OS rebuild for every personal change.
+`ujust kevcops` applies Kevin's laptop setup: apps (Flatpak per-user first, Homebrew for CLI and dev tools, an Arch distrobox for apps with no Flatpak), NordVPN (layered, needs one restart and a second run), plasma-themer on Catppuccin, the Orchis-dark title bar, the floating dock and top bar, and VSCodium in place of VS Code. It fetches the newest script from `main` each run, so personal changes don't need an OS update. The manifest is the top of [kevcops.sh](system_files/usr/share/necdos/kevcops/kevcops.sh).
 
 `ujust removekevcops` will reverse command-owned installations and settings using a persistent ledger, preserving preexisting resources, projects and personal settings/data. Removal is run manually; there is no automatic cleanup on shutdown.
 
@@ -148,7 +148,7 @@ NECD OS keeps Aurora's `ujust` commands (`ujust --choose` lists them) except whe
 | `ujust rebase-helper` (aliases `switch-stream`, `rollback-helper`) | **disabled** | Upstream can switch to any Universal Blue image; prints a notice instead |
 | `ujust changelogs` | **disabled** | Upstream shows Aurora's release notes; `ujust changelogs-fedora` still works |
 | `ujust aurora-cli`, `aurora-fonts`, `toggle-dinosaurs` | **hidden** | Aurora-specific extras |
-| `ujust kevcops` / `removekevcops` | planned (#10) | Apply / manually reverse the personal setup |
+| `ujust kevcops` / `removekevcops` | in progress (#10) | Apply / manually reverse the personal setup |
 | `ujust setup-<office>` | planned (#14) | Apply an office profile (printers, scanners) from a private repo |
 
 Not changed and worth knowing: `ujust powerwash` (experimental factory reset) is still available.

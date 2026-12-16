@@ -15,7 +15,8 @@ Needs Chrome or Chromium, `python-pillow` and `ffmpeg` with libjxl (Arch: `sudo 
 | NECD-Super-Kid | super-kid.svg |
 | NECD-Astronaut-Girl | astronaut-girl.svg |
 | NECD-Three-Kids-Standing | 3-kids-standing.svg |
-| NECD-Kids-on-Toothpaste (desktop default) | 3-kids-on-toothpaste.svg |
+| NECD-Doodle-Cream-Color (desktop default, first-boot) | Figma Doodle export, not rendered by this script |
+| NECD-Kids-on-Toothpaste | 3-kids-on-toothpaste.svg |
 | NECD-Girl-Walking-Dog | girl-walking-dog.svg |
 | NECD-Reading-Boy | reading-boy-1.svg |
 | NECD-Planet | planet.svg |

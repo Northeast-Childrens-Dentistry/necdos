@@ -3,7 +3,7 @@
 set -euo pipefail
 OURS=docker://ghcr.io/northeast-childrens-dentistry/necdos:stable
 AURORA=docker://ghcr.io/ublue-os/aurora:stable
-if ! BASE=$(skopeo inspect --no-creds "$OURS" | jq -er '.Labels["io.necdos.base-image"]'); then
+if ! BASE=$(skopeo inspect "$OURS" | jq -er '.Labels["io.necdos.base-image"]'); then
   echo "No labeled stable yet; skipping staleness check."
   exit 0
 fi

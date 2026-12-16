@@ -137,3 +137,8 @@ if [[ -s /run/secrets/registry_auth ]]; then
   chmod 0600 /usr/lib/ostree/auth.json
   jq -e '.auths["ghcr.io"].auth | length > 0' /usr/lib/ostree/auth.json >/dev/null
 fi
+# NECD brand fonts (licensed for all NECD machines): in the image, so every user has them from the first boot.
+fc-cache -f /usr/share/fonts/necd
+for fam in Macan "Macan Semi Bold" "Recoleta Light" "OTT Harry"; do
+  fc-list : family | tr ',' '\n' | grep -qx "$fam" || { echo "NECD font missing: $fam" >&2; exit 1; }
+done

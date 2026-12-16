@@ -33,7 +33,7 @@ INK = "#1B1D1E"
 CORAL, BLUE, GREEN, YELLOW, PINK, BROWN = (
     "#F77273", "#A1C8E9", "#CBF19E", "#F6F542", "#FFD5ED", "#A76B49")
 
-DEFAULT = "NECD-Kids-on-Toothpaste"   # desktop + first-boot ("Aurora" folder)
+DEFAULT = "NECD-Doodle-Cream-Color"   # desktop + first-boot ("Aurora" folder); Doodles come from the Figma export, not rendered here
 # Lock/login screens point at NECD-Logo-Multicolor in kscreenlockerrc / plasmalogin.
 
 WORDMARK = (98, 86, 213)        # x, y, width  (top-left stacked wordmark)

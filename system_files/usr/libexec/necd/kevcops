@@ -1,0 +1,38 @@
+#!/usr/bin/bash
+# Entry point for `ujust kevcops` / `ujust removekevcops`.
+# Fetches the newest kevcops from necdos main so personal changes don't wait for an OS update.
+# Offline, it falls back to the last copy that applied cleanly, then to the copy in this image.
+# ponytail: trusts GitHub HTTPS + necdos main (same trust as the image build); add commit-signature checks if that changes.
+set -euo pipefail
+repo=https://github.com/Northeast-Childrens-Dentistry/necdos.git
+sub=system_files/usr/share/necdos/kevcops
+good=${XDG_DATA_HOME:-$HOME/.local/share}/kevcops
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+# The repo is private: authenticate with the gh login when there is one (env vars keep the token out of ps).
+if tok=$(gh auth token 2>/dev/null); then
+    export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+    GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$tok" | base64 -w0)"
+    export GIT_CONFIG_VALUE_0
+fi
+export GIT_TERMINAL_PROMPT=0   # without a login, fail fast and use the offline copy
+
+dir=
+if git clone -q --depth 1 --filter=blob:none --sparse "$repo" "$tmp/repo" 2>/dev/null &&
+   git -C "$tmp/repo" sparse-checkout set "$sub" && bash -n "$tmp/repo/$sub/kevcops.sh"; then
+    dir=$tmp/repo/$sub
+    git -C "$tmp/repo" rev-parse --short HEAD > "$dir/REVISION"
+elif [[ -s $good/kevcops.sh ]]; then
+    echo "Couldn't fetch the newest kevcops; using the last good copy."
+    dir=$good
+else
+    echo "Couldn't fetch the newest kevcops; using the copy in this image."
+    dir=/usr/share/necdos/kevcops
+fi
+echo "kevcops revision: $(cat "$dir/REVISION" 2>/dev/null || echo "image $(jq -r '."image-tag"' /usr/share/ublue-os/image-info.json)")"
+
+bash "$dir/kevcops.sh" "$@"
+if [[ ${1:-} == apply && $dir == "$tmp/repo/$sub" ]]; then   # keep it as the offline copy
+    rm -rf "$good" && mkdir -p "$good" && cp -r "$dir/." "$good/"
+fi

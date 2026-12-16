@@ -87,7 +87,8 @@ jq -n --arg base "$BASE_IMAGE" '{name: "NECD OS", stage: "foundation", base: $ba
   > /usr/share/necdos/release.json
 chmod 0644 /usr/share/necdos/release.json
 
-# Approved app provisioning, fonts and personal setup are subsequent tasks.
+# Papirus icons: plasma-themer (run by `ujust kevcops`) only reads them from /usr/share/icons.
+dnf5 install -y --setopt=install_weak_deps=False papirus-icon-theme
 
 # Identity and trust checks.
 grep -q '^NAME="NECD OS"' /etc/os-release
@@ -142,3 +143,11 @@ fc-cache -f /usr/share/fonts/necd
 for fam in Macan "Macan Semi Bold" "Recoleta Light" "OTT Harry"; do
   fc-list : family | tr ',' '\n' | grep -qx "$fam" || { echo "NECD font missing: $fam" >&2; exit 1; }
 done
+# ujust kevcops / removekevcops (personal setup)
+test -d /usr/share/icons/Papirus
+test -x /usr/libexec/necd/kevcops
+bash -n /usr/share/necdos/kevcops/kevcops.sh
+test -s /usr/share/necdos/kevcops/layout.js
+test -s /usr/share/necdos/kevcops/assets/aurorae/Orchis-dark/metadata.desktop
+ujust --summary | tr ' ' '\n' | grep -qx kevcops
+ujust --summary | tr ' ' '\n' | grep -qx removekevcops

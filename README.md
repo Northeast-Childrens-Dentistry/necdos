@@ -50,7 +50,7 @@ The pilot PC (Intel Core i3-7100, 8 GB RAM) is below the CPU baseline and its UE
 ## Shared workstation requirements
 
 - Google Chrome installed and default; Firefox and Brave installed options.
-- CareStack Chrome app window: https://necdsa.carestack.com with supplied icons.
+- CareStack Desktop (Electron wrapper, pinned and in favorites): locked to https://necdsa.carestack.com by /etc/carestack/config.json. Saved logins go to the KDE Wallet through secret-tool (Ctrl+Shift+L or "Manage login" on the sign-in page).
 - Iris Chrome app window: http://iris-mw.carestack.com/?; verify HTTPS/redirect behavior before changing destination.
 - Waydroid included using compatible integration audited from Bazzite.
 - Windows 11 fonts from the requested pjobson/Microsoft-Fonts directory, NECD fonts from wp-theme, and Apple emoji as the default emoji font with fallback. See issue #12 for exact sources and font distribution/rendering checks.

@@ -28,7 +28,6 @@ BREWS=(
 )
 # Flatpak bundles from GitHub releases (not on Flathub): app id|repo|asset regex
 BUNDLES=(
-  "io.github.c9dev.penguin-mail|c9dev/penguin-mail|x86_64\\.flatpak$"
   "ai.storyteller.photocraft|storytold/photocraft|linux-x86_64\\.flatpak$"
   "app.borys.FigmaLinuxNext|arximus88/figma-linux-next|linux_x64\\.flatpak$"
   # serves local fonts to Figma (browser and figma-linux-next) on 127.0.0.1:44950
@@ -38,10 +37,10 @@ BUNDLES=(
 REPO_RPMS=(alacritty rsms-inter-fonts jetbrains-mono-fonts-all pop-icon-theme)
 # Standalone RPMs (no repo): name|source. Each run installs a newer release if there is one.
 URL_RPMS=(
-  "cursor|https://api2.cursor.sh/updates/download/golden/linux-x64-rpm/cursor/latest"
+  "penguin-mail|github:c9dev/penguin-mail:x86_64\\.rpm$"   # RPM, not the Flatpak bundle: agents need the host
   "claude-desktop-unofficial|github:aaddrick/claude-desktop-debian:x86_64\\.rpm$"
 )
-WHATSAPP=sayedulsayem/whatsapp-linux-desktop   # ships only an AppImage
+WHATSAPP=xeco23/WasIstLos   # archived 2024 and gone from Flathub: only an AppImage is left
 NERD_FONT=JetBrainsMono
 # Intel's per-user offline installer, pinned (same file and checksum as Arch's intel-oneapi-toolkit).
 ONEAPI_URL=https://registrationcenter-download.intel.com/akdlm/IRC_NAS/c9c3d3e3-ddb4-490e-bb41-6e9041ba32a7/intel-oneapi-toolkit-2026.0.1.27_offline.sh
@@ -199,19 +198,19 @@ REPO
     else echo "  These apply at the next restart: ${names[*]}"; fi
   elif ((${#add[@]})); then warn "rpm-ostree install failed: ${names[*]}"; fi
 
-  say "WhatsApp (AppImage, unpacked per user)"
-  local wa=$DATA/whatsapp-linux-desktop
+  say "WhatsApp: WasIstLos (AppImage, unpacked per user)"
+  local wa=$DATA/wasistlos desk=$DATA/applications/wasistlos.desktop
   if [[ -e $wa ]] && ! owns path "$wa"; then echo "  already installed; not managed"
-  elif url=$(gh_asset "$WHATSAPP" 'x86_64\.AppImage$') && [[ -n $url ]] && ! src_is whatsapp "$url"; then
+  elif url=$(gh_asset "$WHATSAPP" 'x86_64\.AppImage$') && [[ -n $url ]] && ! src_is wasistlos "$url"; then
     fetch "$url" "$tmp/wa.AppImage" && chmod +x "$tmp/wa.AppImage" &&
       (cd "$tmp" && ./wa.AppImage --appimage-extract >/dev/null) && {
         rm -rf "$wa"; mv "$tmp/squashfs-root" "$wa"; own path "$wa"
-        local icon; icon=$(ls "$wa"/*.png 2>/dev/null | head -n1)
+        local icon; icon=$(ls "$wa"/*.png "$wa"/*.svg 2>/dev/null | head -n1)
         mkdir -p "$DATA/applications"
-        printf '[Desktop Entry]\nType=Application\nName=WhatsApp\nExec=%s/AppRun %%U\nIcon=%s\nCategories=Network;Chat;\nStartupWMClass=whatsapp-linux-desktop\n' \
-          "$wa" "${icon:-whatsapp}" > "$DATA/applications/whatsapp-linux-desktop.desktop"
-        own path "$DATA/applications/whatsapp-linux-desktop.desktop"; echo "$url" > "$STATE/src-whatsapp"
-      } || warn "WhatsApp failed"
+        printf '[Desktop Entry]\nType=Application\nName=WhatsApp\nGenericName=WasIstLos\nExec=%s/AppRun %%U\nIcon=%s\nCategories=Network;Chat;\n' \
+          "$wa" "${icon:-whatsapp}" > "$desk"
+        own path "$desk"; echo "$url" > "$STATE/src-wasistlos"
+      } || warn "WasIstLos failed"
   fi
 
   say "Figma font agent: start now and with every login"
@@ -315,10 +314,10 @@ JSON
   local pins=(applications:org.kde.dolphin.desktop preferred://browser)
   local d
   d=$(ls /usr/share/applications/*[Aa]lacritty*.desktop 2>/dev/null | head -n1) && pins+=("applications:$(basename "$d")")
-  pins+=(applications:io.github.c9dev.penguin-mail.desktop)
+  pins+=(applications:io.github.c9dev.PenguinMail.desktop)
   pins+=(applications:org.mozilla.Thunderbird.desktop applications:systemsettings.desktop
          applications:necd-carestack.desktop applications:com.vscodium.codium.desktop)
-  pins+=(applications:whatsapp-linux-desktop.desktop)
+  pins+=(applications:wasistlos.desktop)
   pins+=(applications:com.github.IsmaelMartinez.teams_for_linux.desktop)
   local IFS=,
   if qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \

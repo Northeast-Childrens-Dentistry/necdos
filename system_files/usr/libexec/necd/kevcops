@@ -10,6 +10,14 @@ good=${XDG_DATA_HOME:-$HOME/.local/share}/kevcops
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
+# The repo is private: authenticate with the gh login when there is one (env vars keep the token out of ps).
+if tok=$(gh auth token 2>/dev/null); then
+    export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+    GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$tok" | base64 -w0)"
+    export GIT_CONFIG_VALUE_0
+fi
+export GIT_TERMINAL_PROMPT=0   # without a login, fail fast and use the offline copy
+
 dir=
 if git clone -q --depth 1 --filter=blob:none --sparse "$repo" "$tmp/repo" 2>/dev/null &&
    git -C "$tmp/repo" sparse-checkout set "$sub" && bash -n "$tmp/repo/$sub/kevcops.sh"; then

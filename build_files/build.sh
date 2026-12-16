@@ -13,6 +13,8 @@ rm -f /usr/share/backgrounds/default.jxl /usr/share/backgrounds/default-dark.jxl
 
 cp -avf /ctx/system_files/. /
 bash /ctx/apps.sh
+# Packages installed above (e.g. KDE apps on Fedora 45) bring stock wallpapers back; keep only NECD art.
+find /usr/share/wallpapers -mindepth 1 -maxdepth 1 ! -name Aurora ! -name 'NECD-*' -exec rm -rf {} +
 systemctl enable necd-update-reboot.timer
 
 ### Identity: rename the OS and cut Aurora's own links. ID/VARIANT_ID/IMAGE_ID stay "aurora" for now

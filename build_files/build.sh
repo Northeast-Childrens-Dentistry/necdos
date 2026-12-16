@@ -129,3 +129,11 @@ K=/usr/share/kde-settings/kde-profile/default/xdg/kglobalshortcutsrc
 grep -qx 'Log Out=Ctrl+Shift+Esc,Ctrl+Shift+Esc,Show Logout Screen' "$K"
 grep -qx '_launch=Ctrl+Alt+Del\\tMeta+Esc' "$K"
 test -e /usr/share/applications/org.kde.plasma-systemmonitor.desktop
+# The image is private: bootc/rpm-ostree read this login to pull updates (and the installer's bootc switch).
+# REGISTRY_AUTH is "user:classic PAT with only read:packages". Local builds have no secret and skip it.
+if [[ -s /run/secrets/registry_auth ]]; then
+  install -d -m 0755 /usr/lib/ostree
+  printf '{"auths":{"ghcr.io":{"auth":"%s"}}}\n' "$(tr -d '\n' < /run/secrets/registry_auth | base64 -w0)" > /usr/lib/ostree/auth.json
+  chmod 0600 /usr/lib/ostree/auth.json
+  jq -e '.auths["ghcr.io"].auth | length > 0' /usr/lib/ostree/auth.json >/dev/null
+fi

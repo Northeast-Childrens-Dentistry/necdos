@@ -8,6 +8,7 @@ on:
 permissions:
   contents: read
   issues: write
+  packages: read
 
 jobs:
   heartbeat:
@@ -22,6 +23,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           command -v skopeo || { sudo apt-get update && sudo apt-get install -y skopeo; }
+          echo "$GH_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin   # our image is private
           bash .github/scripts/heartbeat-stale.sh
 
       - name: Ping healthchecks.io

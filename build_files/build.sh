@@ -151,3 +151,5 @@ test -s /usr/share/necdos/kevcops/layout.js
 test -s /usr/share/necdos/kevcops/assets/aurorae/Orchis-dark/metadata.desktop
 ujust --summary | tr ' ' '\n' | grep -qx kevcops
 ujust --summary | tr ' ' '\n' | grep -qx removekevcops
+# First boot must not wait for the Flatpak downloads.
+grep -qx 'Type=exec' /usr/lib/systemd/system/flatpak-preinstall.service.d/50-necd-background.conf

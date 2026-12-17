@@ -90,7 +90,7 @@ Sources in `branding/`: `necd-badge.png` (square-ish stacked logo), `necd-wordma
 `README.md`, `docs/requirements.md` (requirements and org-specific values), `docs/first-build.md`, this file. Update names, URLs, board links.
 
 ### 8. Organization-specific content (not branding, but must change)
-`docs/requirements.md` and the README name the practice's URLs (CareStack/Iris), fonts (NECD fonts from the wp-theme repo), office printers/scanners, and pilot hardware. Replace or remove them for another organization.
+`docs/requirements.md` and the README name the practice's URLs (CareStack), fonts (NECD fonts from the wp-theme repo), office printers/scanners, and pilot hardware. Replace or remove them for another organization.
 
 ## Intentionally upstream (do not rename)
 - `Containerfile` `FROM ghcr.io/ublue-os/aurora:stable` and the Renovate rule naming it: Aurora is the base image.

@@ -312,7 +312,7 @@ iso-stable:
     # EMSGSIZE; a raised wmem_max (Syncthing sets 7 MB) turns that into ENOBUFS instead.
     wmem=$(sysctl -n net.core.wmem_max)
     trap 'sudo sysctl -qw net.core.wmem_max="$wmem"' EXIT
-    sudo sysctl -qw net.core.wmem_max=212992
+    sudo sysctl -w net.core.wmem_max=212992
     out=$(mktemp -p "$PWD" -d -t _iso.XXXXXXXXXX)
     sudo podman run --rm -it --privileged --pull=newer --net=host --security-opt label=type:unconfined_t \
       -v "$PWD/disk_config/iso-kde.toml:/config.toml:ro" -v "$out:/output" \

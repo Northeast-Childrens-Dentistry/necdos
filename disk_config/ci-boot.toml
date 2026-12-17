@@ -1,6 +1,8 @@
 # CI boot test only: print systemd status on the serial console so the workflow can read it.
 [customizations.kernel]
-append = "console=ttyS0,115200 systemd.show_status=1 plymouth.enable=0"
+# No login prompt on ttyS0: once serial-getty owns the console, systemd stops printing status there,
+# so "Reached target Graphical Interface" (and any "A start job is running" line) would never show.
+append = "console=ttyS0,115200 systemd.show_status=1 plymouth.enable=0 systemd.mask=serial-getty@ttyS0.service"
 
 [[customizations.filesystem]]
 mountpoint = "/"

@@ -2,7 +2,7 @@
 
 An Aurora-based workstation image for Northeast Children’s Dentistry and a precursor to CarestackOS.
 
-**Status: pilot build.** The image builds on Aurora stable, is signed, and includes the NECD app set (CareStack and Iris windows, Chrome defaults, shortcuts) and the fonts recipe. Automatic stable promotion and overnight updates ([#4](https://github.com/Northeast-Childrens-Dentistry/necdos/issues/4)) are not active yet, and it has not been validated for practice rollout.
+**Status: pilot build.** The image builds on Aurora stable, is signed, and includes the NECD app set (CareStack window, Chrome defaults, shortcuts) and the fonts recipe. Automatic stable promotion and overnight updates ([#4](https://github.com/Northeast-Childrens-Dentistry/necdos/issues/4)) are not active yet, and it has not been validated for practice rollout.
 
 [Project board](https://github.com/orgs/Northeast-Childrens-Dentistry/projects/2) · [Implementation issues](https://github.com/Northeast-Childrens-Dentistry/necdos/issues)
 
@@ -51,7 +51,6 @@ The pilot PC (Intel Core i3-7100, 8 GB RAM) is below the CPU baseline and its UE
 
 - Google Chrome installed and default; Firefox and Brave installed options.
 - CareStack Desktop (Electron wrapper, pinned and in favorites): locked to https://necdsa.carestack.com by /etc/carestack/config.json. Saved logins go to the KDE Wallet through secret-tool (Ctrl+Shift+L or "Manage login" on the sign-in page).
-- Iris Chrome app window: http://iris-mw.carestack.com/?; verify HTTPS/redirect behavior before changing destination.
 - Waydroid included using compatible integration audited from Bazzite.
 - Windows 11 fonts from the requested pjobson/Microsoft-Fonts directory, NECD fonts from wp-theme, and Apple emoji as the default emoji font with fallback. See issue #12 for exact sources and font distribution/rendering checks.
 - Normal Aurora desktop utilities retained. No extra shared 3D imaging/design suite.
@@ -166,7 +165,7 @@ All branded files, the commands that regenerate them, and what must stay upstrea
 | 03 — Prove minimal Aurora stable image and trusted delivery | [#3](https://github.com/Northeast-Childrens-Dentistry/necdos/issues/3) |
 | 04 — Automate Aurora tracking, validation and stable promotion | [#4](https://github.com/Northeast-Childrens-Dentistry/necdos/issues/4) |
 | 05 — Install Chrome, Firefox and Brave; default to Chrome | [#5](https://github.com/Northeast-Childrens-Dentistry/necdos/issues/5) |
-| 06 — Add CareStack and Iris Chrome app windows and icons | [#6](https://github.com/Northeast-Childrens-Dentistry/necdos/issues/6) |
+| 06 — Add CareStack Chrome app window and icon | [#6](https://github.com/Northeast-Childrens-Dentistry/necdos/issues/6) |
 | 07 — Complete shared app provisioning and update paths | [#7](https://github.com/Northeast-Childrens-Dentistry/necdos/issues/7) |
 | 08 — Port and validate Bazzite Waydroid integration | [#8](https://github.com/Northeast-Childrens-Dentistry/necdos/issues/8) |
 | 09 — Prototype reversible Aurora developer tooling | [#9](https://github.com/Northeast-Childrens-Dentistry/necdos/issues/9) |

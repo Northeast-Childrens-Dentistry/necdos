@@ -74,10 +74,12 @@ grep -qx '{"subdomain":"necdsa"}' /etc/carestack/config.json || fail "carestack 
 grep -q '^Exec=/usr/lib/carestack-desktop/electron/electron ' /usr/share/applications/necd-carestack.desktop || fail "carestack launcher"
 
 # Taskbar and launchers for the practice apps.
-for f in /usr/share/applications/necd-carestack.desktop /usr/share/applications/necd-iris.desktop \
-         /usr/share/icons/hicolor/64x64/apps/necd-carestack.png /usr/share/icons/hicolor/64x64/apps/necd-iris.png; do
+for f in /usr/share/applications/necd-carestack.desktop /usr/share/icons/hicolor/64x64/apps/necd-carestack.png; do
     [[ -s "$f" ]] || fail "$f"
 done
+# Iris removed for now: CareStack's Iris integration breaks the app after an update.
+[[ ! -e /usr/share/applications/necd-iris.desktop ]] || fail "necd-iris.desktop still present"
+! grep -rq necd-iris /usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop /usr/share/kde-settings || fail "necd-iris still referenced"
 grep -q 'applications:necd-carestack.desktop' /usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop/contents/layouts/org.kde.plasma.desktop-layout.js || fail "taskbar layout"
 grep -qx 'BrowserApplication=google-chrome.desktop' /etc/xdg/kdeglobals || fail "BrowserApplication"
 

@@ -16,7 +16,6 @@ for (let i = 0; i < allPanels.length; ++i) {
             widget.writeConfig("launchers", [
                 "applications:google-chrome.desktop",
                 "applications:necd-carestack.desktop",
-                "applications:necd-iris.desktop",
                 "preferred://filemanager",
                 "applications:org.kde.discover.desktop"
             ]);

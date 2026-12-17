@@ -14,7 +14,6 @@ Recorded October 13, 2026. Implements the planning portion of [issue #1](https:/
 | LibreOffice | Installed by default on every NECD OS workstation; survives personal cleanup | Flatpak `org.libreoffice.LibreOffice` (MPL-2.0; not shipped by Aurora). Verify Word/Excel file compatibility, printing and updates in #7 |
 | Bottles | Installed by default for running Windows-only programs; survives personal cleanup | Flatpak `com.usebottles.bottles` (GPL-3.0). Bottles downloads its own Wine runners and includes Winetricks-style dependency installs, so the host needs no Wine package. Test the practice's actual Windows program (especially USB imaging sensors) in #7 |
 | CareStack | Distinct Chrome app window/menu entry using supplied icon | https://necdsa.carestack.com; #6 |
-| Iris chat | Distinct Chrome app window/menu entry using supplied icon | http://iris-mw.carestack.com/?; inspect redirect/HTTPS behavior before changing destination; #6 |
 | Waydroid | Host runtime included, documented per-device Android initialization | Audit compatible Bazzite integration, kernel/binder, graphics, services and networking; #8 |
 | Aurora desktop utilities | Retain normal upstream KDE/desktop utilities | Inventory at build time; avoid duplicate installations; #7 |
 | Windows 11 fonts | Include requested Windows 11 set through an authorized distribution/provisioning route | Exact font inventory, pinned source and asset terms in #12 |
@@ -99,7 +98,7 @@ On Windows, open System Information with Win+R → msinfo32 to find System Manuf
 
 - [ ] Boot Aurora/NECD candidate on this PC and check desktop graphics, resolution and display outputs.
 - [ ] Validate Ethernet/Wi-Fi, audio, camera and every required peripheral.
-- [ ] Test CareStack/Iris authentication, printing, downloads and normal browser workload.
+- [ ] Test CareStack authentication, printing, downloads and normal browser workload.
 - [ ] Test Waydroid startup/network/graphics and RAM pressure.
 - [ ] Exercise kevcops activation, repeat activation and manual removal.
 - [ ] Measure usability with personal developer/Figma/MeshLab workloads; document limits.

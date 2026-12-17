@@ -308,6 +308,11 @@ iso-stable:
     # that lives in /usr, which the first update replaces with the real stable image.
     printf 'FROM %s\nRUN sed -i "s/^ID=.*/ID=fedora/" /usr/lib/os-release\n' "$img" |
       sudo podman build --pull=never -t localhost/necdos-iso:stable -f - .
+    # osbuild only falls back to passing big messages by file when a send fails with
+    # EMSGSIZE; a raised wmem_max (Syncthing sets 7 MB) turns that into ENOBUFS instead.
+    wmem=$(sysctl -n net.core.wmem_max)
+    trap 'sudo sysctl -qw net.core.wmem_max="$wmem"' EXIT
+    sudo sysctl -qw net.core.wmem_max=212992
     out=$(mktemp -p "$PWD" -d -t _iso.XXXXXXXXXX)
     sudo podman run --rm -it --privileged --pull=newer --net=host --security-opt label=type:unconfined_t \
       -v "$PWD/disk_config/iso-kde.toml:/config.toml:ro" -v "$out:/output" \

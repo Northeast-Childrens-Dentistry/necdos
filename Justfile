@@ -303,15 +303,21 @@ iso-stable:
     img=ghcr.io/northeast-childrens-dentistry/necdos:stable
     gh auth token | sudo podman login ghcr.io -u "$(gh api user -q .login)" --password-stdin
     sudo podman pull "$img"
+    # bootc-image-builder picks installer repos by os-release ID and ignores ID_LIKE=fedora, so it
+    # can't build an ISO for ID=aurora (osbuild/image-builder#2866). The ISO's copy says ID=fedora;
+    # that lives in /usr, which the first update replaces with the real stable image.
+    printf 'FROM %s\nRUN sed -i "s/^ID=.*/ID=fedora/" /usr/lib/os-release\n' "$img" |
+      sudo podman build --pull=never -t localhost/necdos-iso:stable -f - .
     out=$(mktemp -p "$PWD" -d -t _iso.XXXXXXXXXX)
-    sudo podman run --rm -it --privileged --net=host --security-opt label=type:unconfined_t \
+    sudo podman run --rm -it --privileged --pull=newer --net=host --security-opt label=type:unconfined_t \
       -v "$PWD/disk_config/iso-kde.toml:/config.toml:ro" -v "$out:/output" \
       -v /var/lib/containers/storage:/var/lib/containers/storage \
-      "${bib_image}" --type anaconda-iso --use-librepo=True "$img"
+      "${bib_image}" --type anaconda-iso --use-librepo=True localhost/necdos-iso:stable
     mkdir -p output
     sudo mv -f "$out"/* output/
     sudo rmdir "$out"
     sudo chown -R "$USER:$USER" output/
+    sudo podman rmi localhost/necdos-iso:stable >/dev/null
     ls -lh output/bootiso/*.iso
 
 # Build a bootc bootable image using Bootc Image Builder (BIB)

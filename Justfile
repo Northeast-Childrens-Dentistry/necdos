@@ -294,6 +294,26 @@ _rootful_load_image $target_image=image_name $tag=default_tag:
         just sudoif podman pull "${target_image}:${tag}"
     fi
 
+# Build the installer ISO from the signed stable image, on this PC (needs sudo and ~25 GB free).
+# The repo is private, so CI can't hand out multi-GB ISOs; the ISO lands in output/bootiso/.
+[group('Build Virtal Machine Image')]
+iso-stable:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    img=ghcr.io/northeast-childrens-dentistry/necdos:stable
+    gh auth token | sudo podman login ghcr.io -u "$(gh api user -q .login)" --password-stdin
+    sudo podman pull "$img"
+    out=$(mktemp -p "$PWD" -d -t _iso.XXXXXXXXXX)
+    sudo podman run --rm -it --privileged --net=host --security-opt label=type:unconfined_t \
+      -v "$PWD/disk_config/iso-kde.toml:/config.toml:ro" -v "$out:/output" \
+      -v /var/lib/containers/storage:/var/lib/containers/storage \
+      "${bib_image}" --type anaconda-iso --use-librepo=True "$img"
+    mkdir -p output
+    sudo mv -f "$out"/* output/
+    sudo rmdir "$out"
+    sudo chown -R "$USER:$USER" output/
+    ls -lh output/bootiso/*.iso
+
 # Build a bootc bootable image using Bootc Image Builder (BIB)
 # Converts a container image to a bootable image
 # Parameters:

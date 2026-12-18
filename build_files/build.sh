@@ -151,5 +151,10 @@ test -s /usr/share/necdos/kevcops/layout.js
 test -s /usr/share/necdos/kevcops/assets/aurorae/Orchis-dark/metadata.desktop
 ujust --summary | tr ' ' '\n' | grep -qx kevcops
 ujust --summary | tr ' ' '\n' | grep -qx removekevcops
+# Layered RPMs must not leave the desktop with unresolved symbols (a mixed KF6 set gave a black login screen).
+broken=$(for f in /usr/libexec/plasma-login-greeter /usr/bin/plasmashell /usr/bin/kwin_wayland /usr/lib64/libKF6*.so.6; do
+  ldd -r "$f" 2>&1 | grep -q 'undefined symbol' && echo "$f"; done || true)
+[[ -z "$broken" ]] || { echo "undefined symbols in: $broken" >&2; exit 1; }
+test "$(rpm -qa --qf '%{VERSION}\n' 'kf6-*' | grep '^6\.' | sort -u | wc -l)" = 1 || { echo "mixed KF6 versions" >&2; exit 1; }
 # First boot must not wait for the Flatpak downloads.
 grep -qx 'Type=exec' /usr/lib/systemd/system/flatpak-preinstall.service.d/50-necd-background.conf

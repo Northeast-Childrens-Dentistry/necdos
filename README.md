@@ -27,7 +27,8 @@ Keep a small customization layer on Aurora stable using the Universal Blue image
 
 ### Clients, reboots and rollback
 
-- Updates stage in the background and activate at the next boot. At 02:00 a PC reboots into a staged update **only if nobody is logged in**; a session left logged in overnight delays it to the next manual restart. Opt a PC out: `sudo systemctl disable --now necd-update-reboot.timer`.
+- Updates download and stage at 01:00 (or at the next boot if the PC was off) and activate at the next boot. At 02:00 a PC reboots into a staged update **only if nobody is logged in**; a session left logged in overnight delays it to the next manual restart. Opt a PC out: `sudo systemctl disable --now necd-update-reboot.timer`.
+- Only admins can change images, from a terminal. The Aurora Preferences page (switch to an Aurora image, turn off updates) is removed.
 - Staff: if something is wrong after a restart, call the administrator.
 - Admin, previous image: `sudo bootc rollback && sudo reboot`.
 - Admin, a specific older image: `sudo bootc switch --enforce-container-sigpolicy ghcr.io/northeast-childrens-dentistry/necdos:stable-<YYYYMMDD> && sudo reboot`. Return with the same command and `:stable`.

@@ -110,6 +110,10 @@ ujust --summary | tr ' ' '\n' | grep -qx install-ms-fonts || fail "install-ms-fo
 # --- KDE apps Aurora only offers through `ujust install-system-flatpaks`, which nothing here runs ---
 # RPMs, so they need no network at first boot. KCalc is renamed to "Calculator" in build.sh.
 dnf5 install -y --setopt=install_weak_deps=False okular gwenview kcalc haruna skanpage kclock kweather kontact qrca
+# That pulls some KDE Frameworks from Fedora updates (e.g. KIO 6.33) but not the ones they need (CoreAddons
+# stayed 6.32), which left the login screen and plasmashell with undefined symbols: a black screen on install.
+# Keep every KF6 package on one version; build.sh checks the result with ldd.
+dnf5 upgrade -y --setopt=install_weak_deps=False 'kf6-*'
 for d in okularApplication_pdf org.kde.okular org.kde.gwenview org.kde.kcalc org.kde.haruna org.kde.skanpage \
          org.kde.kclock org.kde.kweather org.kde.kontact org.kde.qrca; do
     [[ -f /usr/share/applications/$d.desktop ]] || fail "$d desktop file"

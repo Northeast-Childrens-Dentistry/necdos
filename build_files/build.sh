@@ -162,7 +162,7 @@ K=/usr/share/kde-settings/kde-profile/default/xdg/kglobalshortcutsrc
 grep -qx 'Log Out=Ctrl+Shift+Esc,Ctrl+Shift+Esc,Show Logout Screen' "$K"
 grep -qx '_launch=Ctrl+Alt+Del\\tMeta+Esc' "$K"
 test -e /usr/share/applications/org.kde.plasma-systemmonitor.desktop
-! grep -rqi aurora /usr/share/plasma/plasma-welcome
+if grep -rqi aurora /usr/share/plasma/plasma-welcome; then exit 1; fi   # `! grep` would not fail under set -e
 for lf in aurora auroralight; do
   grep -q 'applications:necd-carestack.desktop' $LF/dev.getaurora.$lf.desktop/contents/layouts/org.kde.plasma.desktop-layout.js
   grep -q '/usr/share/necdos/branding/logo.svg' $LF/dev.getaurora.$lf.desktop/contents/plasmoidsetupscripts/org.kde.plasma.kickoff.js

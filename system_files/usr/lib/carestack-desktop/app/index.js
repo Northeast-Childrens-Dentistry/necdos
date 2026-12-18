@@ -4,53 +4,6 @@ const path=require('node:path'), fs=require('node:fs')
 const {practice,home,allowed}=require('./policy')
 app.setName('CareStack Desktop')
 app.setPath('userData',path.join(app.getPath('appData'),'carestack-desktop'))
-const wallet=require('./wallet')
-const managers=new Map()
-function login(t){
- if(!t||t.view.webContents.isDestroyed())return false
- try{
-  const u=new URL(t.view.webContents.getURL())
-  return u.origin==='https://id.carestack.com' && /^\/account\/login\/?$/i.test(u.pathname)
- }catch{return false}
-}
-function manage(f){
- const key=f.win.id
- if(managers.has(key))return managers.get(key).focus()
- const practice=id
- const w=new BrowserWindow({parent:f.win,modal:true,width:530,height:620,minWidth:460,minHeight:500,
-  icon,webPreferences:{preload:path.join(__dirname,'preload.js'),sandbox:true,contextIsolation:true,nodeIntegration:false}})
- managers.set(key,w)
- w.on('closed',()=>managers.delete(key))
- const wc=w.webContents
- wc.on('will-navigate',e=>e.preventDefault())
- wc.setWindowOpenHandler(()=>({action:'deny'}))
- const state=message=>{if(!w.isDestroyed())wc.send('state',{id:practice,message})}
- let busy=false
- wc.on('ipc-message',async(e,channel,action,data)=>{
-  if(channel!=='desk'||e.senderFrame!==wc.mainFrame||busy||id!==practice||!['store','clear'].includes(action))return
-  if(action==='store'&&(!data?.username||!data.password))return
-  if(action==='clear'&&dialog.showMessageBoxSync(w,{message:'Forget the saved login for '+practice+'.carestack.com? This does not sign you out.',buttons:['Cancel','Forget'],defaultId:0,cancelId:0})!==1)return state('')
-  busy=true
-  try{
-   await wallet(action,practice,data)
-   if(!w.isDestroyed())w.close()
-   notify(f,action==='clear'?'Saved login removed. Sign out to end your session.':'Login saved in the system wallet. Choose Fill login on the sign-in page.')
-  }catch{state('Check that libsecret is installed and your Secret Service wallet is unlocked. No plaintext fallback is used.')}
-  finally{busy=false}
- })
- w.loadFile(path.join(__dirname,'login.html')).then(()=>state(''))
-}
-async function fill(f){
- const t=f.active,practice=id
- if(!login(t)||t.pending)return
- const wc=t.view.webContents, target=wc.mainFrame, url=wc.getURL()
- t.pending=true
- try{
-  const record=await wallet('lookup',practice)
-  if(id===practice&&f.active===t&&t.owner===f&&login(t)&&wc.mainFrame===target&&wc.getURL()===url)target.send('fill-login',record)
- }catch{notify(f,'No accessible login. Use Manage login to save one, or unlock your system wallet.')}
- finally{t.pending=false}
-}
 const file=path.join(app.getPath('userData'),'config.json')
 const managed='/etc/carestack/config.json'
 const windows=new Map()
@@ -101,9 +54,9 @@ function frame(setup=false){
 function layout(f){
  if(!f?.ready||f.win.isDestroyed())return
  const {width,height}=f.win.getContentBounds()
- const y=f.tabs.length>1||login(f.active)?42:0
+ const y=f.tabs.length>1?42:0
  f.active?.view.setBounds({x:0,y,width,height:height-y})
- f.win.webContents.send('state',{setup:f.setup,login:login(f.active),id:id||'',tabs:f.tabs.map(t=>t.num),active:f.active?.num})
+ f.win.webContents.send('state',{setup:f.setup,id:id||'',tabs:f.tabs.map(t=>t.num),active:f.active?.num})
 }
 function select(f,t){
  if(f.active) f.win.contentView.removeChildView(f.active.view)
@@ -131,7 +84,7 @@ function notify(f,message){
  if(f&&!f.win.isDestroyed())dialog.showMessageBox(f.win,{message,type:'info'})
 }
 function newTab(f,url=home(id)){
- const view=new WebContentsView({webPreferences:{session:profile,preload:path.join(__dirname,"fill.js"),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}})
+ const view=new WebContentsView({webPreferences:{session:profile,nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}})
  const t={num:++serial,view,owner:f}, wc=view.webContents
  f.tabs.push(t);select(f,t)
  const block=()=>notify(t.owner,'This preview blocked a destination outside your practice and CareStack sign-in, or an unsupported popup.')
@@ -150,9 +103,6 @@ function newTab(f,url=home(id)){
  wc.on('did-finish-load',()=>layout(t.owner))
  wc.on('did-navigate',()=>layout(t.owner))
  wc.on('did-navigate-in-page',()=>layout(t.owner))
- wc.on('ipc-message',(e,channel,ok)=>{
-  if(channel==='fill-status'&&e.senderFrame===wc.mainFrame&&!ok)notify(t.owner,'The form or practice did not match. Enter your login manually.')
- })
  wc.loadURL(url).catch(()=>{})
 }
 function shortcut(f,e,i){
@@ -160,7 +110,6 @@ function shortcut(f,e,i){
  const key=i.key.toLowerCase(),t=f.active
  if(!t)return
  const commands={
-  l:()=>{if(i.shift)manage(f)},
   t:()=>newTab(f),n:()=>newTab(frame()),w:()=>remove(f,t),
   d:()=>{if(i.shift)remove(f,t,true)},
   tab:()=>select(f,f.tabs[(f.tabs.indexOf(t)+(i.shift?-1:1)+f.tabs.length)%f.tabs.length]),
@@ -187,8 +136,6 @@ ipcMain.on('desk',(event,action,val)=>{
    for(const old of [...windows.values()])if(old!==f)old.win.destroy()
    id=next;start();f.win.close();return
  }
- if(action==='manage')return manage(f)
- if(action==='fill')return fill(f)
  if(action==='new')return newTab(f)
  const t=f.tabs.find(x=>x.num===val)
  if(!t)return

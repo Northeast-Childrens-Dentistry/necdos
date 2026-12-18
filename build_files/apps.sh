@@ -110,16 +110,15 @@ ujust --summary | tr ' ' '\n' | grep -qx install-ms-fonts || fail "install-ms-fo
 
 # --- KDE apps Aurora only offers through `ujust install-system-flatpaks`, which nothing here runs ---
 # RPMs, so they need no network at first boot. KCalc is renamed to "Calculator" in build.sh.
-# Keep Aurora's plasma-setup (patched to apply the Aurora/NECD look-and-feel to new users). Left alone, this
-# install upgrades plasma-workspace from Fedora updates and downgrades plasma-setup to Fedora's, so a new user
-# got plain Breeze: Fedora's panel, no CareStack pin and a blank wallpaper.
-KEEP_AURORA_PLASMA=--exclude='plasma-setup,plasma-workspace*,plasma-lookandfeel-fedora'
-dnf5 install -y --setopt=install_weak_deps=False "$KEEP_AURORA_PLASMA" \
-    okular gwenview kcalc haruna skanpage kclock kweather kontact qrca
-# That pulls some KDE Frameworks from Fedora updates (e.g. KIO 6.33) but not the ones they need (CoreAddons
-# stayed 6.32), which left the login screen and plasmashell with undefined symbols: a black screen on install.
-# Keep every KF6 package on one version; build.sh checks the result with ldd.
-dnf5 upgrade -y --setopt=install_weak_deps=False "$KEEP_AURORA_PLASMA" 'kf6-*'
+# Install these without changing anything Aurora already ships: lock every installed package for this one
+# transaction, so dnf picks app versions built for Aurora's Qt/KDE Frameworks/Plasma. Left unlocked, it pulled
+# Fedora updates: KIO 6.33 without CoreAddons 6.33 (undefined symbols, black screen on install), and Fedora's
+# plasma-setup in place of Aurora's (a new user got plain Breeze: Fedora panel, no CareStack, blank wallpaper).
+VL=/etc/dnf/versionlock.toml; [[ -e $VL ]] && cp -a $VL /tmp/versionlock.toml
+dnf5 versionlock add $(rpm -qa --qf '%{NAME}\n' | sort -u) >/dev/null
+dnf5 install -y --setopt=install_weak_deps=False okular gwenview kcalc haruna skanpage kclock kweather kontact qrca
+dnf5 versionlock clear
+[[ -e /tmp/versionlock.toml ]] && mv /tmp/versionlock.toml $VL   # keep any locks the base had
 rpm -q plasma-setup | grep -q '\.aurora' || fail "plasma-setup is not Aurora's build: $(rpm -q plasma-setup)"
 for d in okularApplication_pdf org.kde.okular org.kde.gwenview org.kde.kcalc org.kde.haruna org.kde.skanpage \
          org.kde.kclock org.kde.kweather org.kde.kontact org.kde.qrca; do

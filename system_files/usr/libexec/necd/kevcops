@@ -16,10 +16,14 @@ if tok=$(gh auth token 2>/dev/null); then
     GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$tok" | base64 -w0)"
     export GIT_CONFIG_VALUE_0
 fi
-export GIT_TERMINAL_PROMPT=0   # without a login, fail fast and use the offline copy
+# Never ask for a password: not in the terminal, and not in KDE's GUI prompt (ksshaskpass via *_ASKPASS).
+export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false SSH_ASKPASS=/bin/false
 
 dir=
-if git clone -q --depth 1 --filter=blob:none --sparse "$repo" "$tmp/repo" 2>/dev/null &&
+if [[ -z ${tok:-} ]]; then
+    echo "Not signed in to GitHub (run: gh auth login), so not fetching the newest kevcops."
+fi
+if [[ -n ${tok:-} ]] && git clone -q --depth 1 --filter=blob:none --sparse "$repo" "$tmp/repo" 2>/dev/null &&
    git -C "$tmp/repo" sparse-checkout set "$sub" && bash -n "$tmp/repo/$sub/kevcops.sh"; then
     dir=$tmp/repo/$sub
     git -C "$tmp/repo" rev-parse --short HEAD > "$dir/REVISION"

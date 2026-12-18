@@ -186,6 +186,7 @@ done
 # ujust kevcops / removekevcops (personal setup)
 test -d /usr/share/icons/Papirus
 test -x /usr/libexec/necd/kevcops
+grep -q "GIT_ASKPASS=/bin/false" /usr/libexec/necd/kevcops   # no GitHub password prompt (KDE GUI askpass)
 bash -n /usr/share/necdos/kevcops/kevcops.sh
 test -s /usr/share/necdos/kevcops/layout.js
 test -s /usr/share/necdos/kevcops/assets/aurorae/Orchis-dark/metadata.desktop

@@ -23,7 +23,7 @@ Keep a small customization layer on Aurora stable using the Universal Blue image
 - Every push to `main` builds `testing`, signs it, verifies the signature, boot-tests it in a VM, then retags the same digest as `stable`. Any failure leaves `stable` unchanged.
 - Run a rebuild by hand: `gh workflow run build.yml --ref main`. Publish a candidate: `gh workflow run build.yml --ref <branch>` and approve the `candidate` deployment.
 - Failures open an `update-failure` issue; `stable` lagging Aurora by 14 days past the soak opens `update-stale`; healthchecks.io emails if the daily heartbeat stops.
-- The package is public and needs no client token. Clients only install images signed with `cosign.pub`. Never put a secret in the image.
+- The package is private. The image carries a read-only registry login (the `REGISTRY_AUTH` secret, `read:packages` only) so clients can pull updates. Clients only install images signed with `cosign.pub`. Never put any other secret in the image.
 
 ### Clients, reboots and rollback
 
@@ -75,6 +75,57 @@ hostnamectl                                  # confirm "Static hostname"
 ```
 
 `ujust powerwash` asks for this name, so set it first. Reboot or log out and in to see it everywhere.
+
+## Make an installer ISO and test it in a VM
+
+The repository is private, so GitHub can't hand out the multi-GB ISO. Build it on your own PC. The ISO always installs the current `stable` image, and the installed PC then follows `stable` updates.
+
+### 1. What you need
+
+- A Linux PC (Fedora, Aurora or NECD OS), x86_64, with `sudo`, internet and about 30 GB free.
+- A GitHub account with access to the Northeast-Childrens-Dentistry organization. Ask Kevin to add you.
+- The tools `git`, `just`, `podman` and `gh`:
+  - Fedora: `sudo dnf install git just podman gh`
+  - NECD OS or Aurora: `git`, `just` and `podman` are already there; install `gh` with `brew install gh`.
+
+### 2. Sign in to GitHub (once)
+
+```bash
+gh auth login                      # GitHub.com, HTTPS, log in with a browser
+gh auth refresh -s read:packages   # needed to download the private image
+gh repo clone Northeast-Childrens-Dentistry/necdos
+```
+
+### 3. Build the ISO
+
+```bash
+cd necdos && git pull
+just iso-stable
+```
+
+Type your `sudo` password when asked at the start. After that, you can walk away. The build takes 30–40 minutes. The ISO lands in `output/bootiso/install.iso` (about 5.5 GB).
+
+### 4. Test it in a VM
+
+Any VM app that boots with **UEFI** works. On Fedora: `sudo dnf install @virtualization`, then open **Virtual Machine Manager**. Create a VM from `install.iso` with:
+
+- 2 or more CPUs, 4 GB RAM or more, a 64 GB disk
+- **Firmware: UEFI**. In Virtual Machine Manager, tick "Customize configuration before install", then under Overview set Firmware to UEFI. Legacy BIOS will not boot.
+
+In the installer:
+
+1. On **Installation Summary**, open each item marked with a warning: **User Creation** (create the administrator account), **Time & Date** (check the time zone, then Done), and **Installation Destination** if marked (select the disk, then Done).
+2. Click **Begin Installation**. It takes about 20 minutes. Then click **Reboot System**.
+
+What a good test shows:
+
+- The first-run setup appears: Begin Setup, then Language, Keyboard, theme, computer name and time zone, then Finish.
+- The login screen shows the NECD wallpaper and the account you created. Log in.
+- The desktop shows the NECD doodle wallpaper, the Welcome Center, and a taskbar with Chrome, CareStack, Files and Discover.
+
+Known, not a failure: the boot splash still shows the Aurora logo, and `systemctl is-system-running` reports `degraded` because `systemd-remount-fs` fails (it comes from the base system).
+
+Report anything else, with a photo of the screen: for example a black screen with only a mouse cursor where the login screen should be, or an error in the installer.
 
 ## Immutable system
 

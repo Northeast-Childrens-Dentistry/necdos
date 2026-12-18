@@ -294,6 +294,35 @@ _rootful_load_image $target_image=image_name $tag=default_tag:
         just sudoif podman pull "${target_image}:${tag}"
     fi
 
+# Build the installer ISO from the signed stable image, on this PC (needs sudo and ~25 GB free).
+# The repo is private, so CI can't hand out multi-GB ISOs; the ISO lands in output/bootiso/.
+[group('Build Virtal Machine Image')]
+iso-stable:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    img=ghcr.io/northeast-childrens-dentistry/necdos:stable
+    gh auth token | sudo podman login ghcr.io -u "$(gh api user -q .login)" --password-stdin
+    sudo podman pull "$img"
+    # bootc-image-builder picks installer repos by os-release ID and ignores ID_LIKE=fedora, so it
+    # can't build an ISO for ID=aurora (osbuild/image-builder#2866). The ISO's copy says ID=fedora;
+    # that lives in /usr, which the first update replaces with the real stable image.
+    printf 'FROM %s\nRUN sed -i "s/^ID=.*/ID=fedora/" /usr/lib/os-release\n' "$img" |
+      sudo podman build --pull=never -t localhost/necdos-iso:stable -f - .
+    # osbuild only falls back to passing big messages by file when a send fails with
+    # EMSGSIZE; a raised wmem_max (Syncthing sets 7 MB) turns that into ENOBUFS instead.
+    wmem=$(sysctl -n net.core.wmem_max)
+    # The build takes 20+ minutes; keep sudo alive so the cleanup at the end doesn't wait for a password.
+    ( while sleep 60; do sudo -n true; done ) & keepalive=$!
+    trap 'kill $keepalive; sudo sysctl -qw net.core.wmem_max="$wmem"' EXIT
+    sudo sysctl -w net.core.wmem_max=212992
+    mkdir -p output
+    sudo podman run --rm -it --privileged --pull=newer --net=host --security-opt label=type:unconfined_t \
+      -v "$PWD/disk_config/iso-kde.toml:/config.toml:ro" -v "$PWD/output:/output" \
+      -v /var/lib/containers/storage:/var/lib/containers/storage \
+      "${bib_image}" --type anaconda-iso --use-librepo=True --chown "$(id -u):$(id -g)" localhost/necdos-iso:stable
+    sudo podman rmi localhost/necdos-iso:stable >/dev/null
+    ls -lh output/bootiso/*.iso
+
 # Build a bootc bootable image using Bootc Image Builder (BIB)
 # Converts a container image to a bootable image
 # Parameters:

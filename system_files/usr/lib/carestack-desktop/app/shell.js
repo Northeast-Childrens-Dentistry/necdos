@@ -26,16 +26,8 @@ desk.listen(s=>{
    if(!main.hidden)return
    main.hidden=false;field.value=s.id;update();field.select();return
  }
- nav.hidden=s.tabs.length<2&&!s.login;nav.replaceChildren()
+ nav.hidden=s.tabs.length<2;nav.replaceChildren()
  if(nav.hidden)return
- if(s.login){
-   const fill=button('Fill login','Fill saved login','fill')
-   fill.className='login-action primary'
-   const manage=button('Manage login','Manage login','manage')
-   manage.className='login-action'
-   nav.append(fill,manage)
- }
- if(s.tabs.length<2)return
  for(const n of s.tabs){
    const g=document.createElement('div')
    g.className='group'+(n===s.active?' active':'')

@@ -90,6 +90,18 @@ chmod 0644 /usr/share/necdos/release.json
 # Papirus icons: plasma-themer (run by `ujust kevcops`) only reads them from /usr/share/icons.
 dnf5 install -y --setopt=install_weak_deps=False papirus-icon-theme
 
+# Boot splash: Aurora's bgrt theme shows spinner/watermark.png at the bottom; system_files replaced it with
+# the NECD wordmark. Plymouth runs from the initramfs, so rebuild it (last, after every dnf install) the way
+# Aurora does; /usr/lib/dracut/dracut.conf.d already sets hostonly=no and the ostree/bootc modules.
+KVER=$(ls /usr/lib/modules)
+[[ $(wc -w <<<"$KVER") == 1 ]] || { echo "expected one kernel, got: $KVER" >&2; exit 1; }
+INITRAMFS=/usr/lib/modules/$KVER/initramfs.img
+# dracut installs /root, a symlink to var/roothome, which only exists on a booted system.
+mkdir /var/roothome
+DRACUT_NO_XATTR=1 dracut --no-hostonly --kver "$KVER" --reproducible --zstd --add ostree --force "$INITRAMFS"
+rmdir /var/roothome
+chmod 0600 "$INITRAMFS"
+
 # Identity and trust checks.
 grep -q '^NAME="NECD OS"' /etc/os-release
 if grep -qi -E 'getaurora|ublue-os/aurora' /etc/os-release; then exit 1; fi
@@ -156,5 +168,9 @@ broken=$(for f in /usr/libexec/plasma-login-greeter /usr/bin/plasmashell /usr/bi
   ldd -r "$f" 2>&1 | grep -q 'undefined symbol' && echo "$f"; done || true)
 [[ -z "$broken" ]] || { echo "undefined symbols in: $broken" >&2; exit 1; }
 test "$(rpm -qa --qf '%{VERSION}\n' 'kf6-*' | grep '^6\.' | sort -u | wc -l)" = 1 || { echo "mixed KF6 versions" >&2; exit 1; }
+# The boot splash in the initramfs must show the NECD wordmark, not Aurora's.
+W=usr/share/plymouth/themes/spinner/watermark.png
+test "$(lsinitrd -f "$W" "$INITRAMFS" | sha256sum)" = "$(sha256sum < "/$W")"
+test "$(plymouth-set-default-theme)" = bgrt   # the theme that shows spinner/watermark.png
 # First boot must not wait for the Flatpak downloads.
 grep -qx 'Type=exec' /usr/lib/systemd/system/flatpak-preinstall.service.d/50-necd-background.conf

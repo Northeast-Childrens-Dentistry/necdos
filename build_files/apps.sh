@@ -60,7 +60,7 @@ done
 # ponytail: pinned by hand; bump ELECTRON_VERSION + SHA from the release's SHASUMS256.txt for security fixes.
 ELECTRON_VERSION=45.7.0
 ELECTRON_SHA256=12d485d751fd7b301898d7186704f8826e639d9d246be12edc7f3bb0090e768d
-dnf5 install -y --setopt=install_weak_deps=False unzip libsecret
+dnf5 install -y --setopt=install_weak_deps=False unzip
 curl -fL --retry 3 -o /tmp/electron.zip \
     "https://github.com/electron/electron/releases/download/v${ELECTRON_VERSION}/electron-v${ELECTRON_VERSION}-linux-x64.zip"
 echo "${ELECTRON_SHA256}  /tmp/electron.zip" | sha256sum -c -
@@ -69,7 +69,8 @@ unzip -q /tmp/electron.zip -d /usr/lib/carestack-desktop/electron
 rm -f /tmp/electron.zip
 [[ -x /usr/lib/carestack-desktop/electron/electron ]] || fail "electron runtime"
 [[ -s /usr/lib/carestack-desktop/app/index.js ]] || fail "carestack-desktop app"
-[[ -x /usr/bin/secret-tool ]] || fail "secret-tool (saved logins)"
+# No saved logins until a password manager tied to SSO replaces them.
+! grep -rqE "wallet|fill-login|secret-tool" /usr/lib/carestack-desktop/app || fail "carestack saved-login code still present"
 grep -qx '{"subdomain":"necdsa"}' /etc/carestack/config.json || fail "carestack practice lock"
 grep -q '^Exec=/usr/lib/carestack-desktop/electron/electron ' /usr/share/applications/necd-carestack.desktop || fail "carestack launcher"
 
@@ -109,7 +110,12 @@ ujust --summary | tr ' ' '\n' | grep -qx install-ms-fonts || fail "install-ms-fo
 
 # --- KDE apps Aurora only offers through `ujust install-system-flatpaks`, which nothing here runs ---
 # RPMs, so they need no network at first boot. KCalc is renamed to "Calculator" in build.sh.
-dnf5 install -y --setopt=install_weak_deps=False okular gwenview kcalc haruna skanpage kclock kweather kontact qrca
+# Keep Aurora's plasma-setup (patched to apply the Aurora/NECD look-and-feel to new users). Left alone, this
+# install upgrades plasma-workspace from Fedora updates and downgrades plasma-setup to Fedora's, so a new user
+# got plain Breeze: Fedora's panel, no CareStack pin and a blank wallpaper.
+dnf5 install -y --setopt=install_weak_deps=False --exclude='plasma-setup,plasma-workspace*,plasma-lookandfeel-fedora' \
+    okular gwenview kcalc haruna skanpage kclock kweather kontact qrca
+rpm -q plasma-setup | grep -q '\.aurora' || fail "plasma-setup is not Aurora's build: $(rpm -q plasma-setup)"
 # That pulls some KDE Frameworks from Fedora updates (e.g. KIO 6.33) but not the ones they need (CoreAddons
 # stayed 6.32), which left the login screen and plasmashell with undefined symbols: a black screen on install.
 # Keep every KF6 package on one version; build.sh checks the result with ldd.

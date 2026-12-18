@@ -55,6 +55,15 @@ rename_app org.kde.kate Kate "Text Editor"
 rename_app org.kde.ark Ark "Archive Manager"
 rename_app org.kde.kcalc KCalc "Calculator"
 
+# Welcome Center: drop Aurora's extra pages (Bazaar store, donate to Aurora); NECD OS uses Discover.
+rm -f /usr/share/plasma/plasma-welcome/extra-pages/{01-Bazaar,02-Donate}.qml
+# The light look-and-feel (picked in first-boot setup) gets the same NECD panel and launcher as the dark one.
+LF=/usr/share/plasma/look-and-feel
+cp -f $LF/dev.getaurora.aurora.desktop/contents/layouts/org.kde.plasma.desktop-layout.js $LF/dev.getaurora.auroralight.desktop/contents/layouts/
+cp -f $LF/dev.getaurora.aurora.desktop/contents/plasmoidsetupscripts/org.kde.plasma.kickoff.js $LF/dev.getaurora.auroralight.desktop/contents/plasmoidsetupscripts/
+# Welcome Center and NECD OS Help use the white NECD badge; the app launcher uses the multicolor one.
+sed -i 's|^Icon=.*|Icon=/usr/share/necdos/branding/logo-white.svg|' /usr/share/applications/org.kde.plasma-welcome.desktop
+
 ### Trust: require a valid NECD signature for the NECD image (cosign.pub), keeping upstream entries.
 python3 - <<'PY'
 import json, os
@@ -142,6 +151,14 @@ K=/usr/share/kde-settings/kde-profile/default/xdg/kglobalshortcutsrc
 grep -qx 'Log Out=Ctrl+Shift+Esc,Ctrl+Shift+Esc,Show Logout Screen' "$K"
 grep -qx '_launch=Ctrl+Alt+Del\\tMeta+Esc' "$K"
 test -e /usr/share/applications/org.kde.plasma-systemmonitor.desktop
+! grep -rqi aurora /usr/share/plasma/plasma-welcome
+for lf in aurora auroralight; do
+  grep -q 'applications:necd-carestack.desktop' $LF/dev.getaurora.$lf.desktop/contents/layouts/org.kde.plasma.desktop-layout.js
+  grep -q '/usr/share/necdos/branding/logo.svg' $LF/dev.getaurora.$lf.desktop/contents/plasmoidsetupscripts/org.kde.plasma.kickoff.js
+done
+grep -q 'LookAndFeelPackage=dev.getaurora.aurora.desktop' /usr/share/kde-settings/kde-profile/default/xdg/kdeglobals
+grep -qx 'Icon=/usr/share/necdos/branding/logo-white.svg' /usr/share/applications/org.kde.plasma-welcome.desktop
+grep -q 'org.libreoffice.LibreOffice.writer.desktop' /usr/share/kde-settings/kde-profile/default/xdg/kicker-extra-favoritesrc
 # The image is private: bootc/rpm-ostree read this login to pull updates (and the installer's bootc switch).
 # REGISTRY_AUTH is "user:classic PAT with only read:packages". Local builds have no secret and skip it.
 if [[ -s /run/secrets/registry_auth ]]; then

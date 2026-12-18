@@ -116,6 +116,9 @@ ujust --summary | tr ' ' '\n' | grep -qx install-ms-fonts || fail "install-ms-fo
 # plasma-setup in place of Aurora's (a new user got plain Breeze: Fedora panel, no CareStack, blank wallpaper).
 VL=/etc/dnf/versionlock.toml; [[ -e $VL ]] && cp -a $VL /tmp/versionlock.toml
 dnf5 versionlock add $(rpm -qa --qf '%{NAME}\n' | sort -u) >/dev/null
+# KDE Frameworks the apps add (e.g. kmime, threadweaver) must match the installed Frameworks version too.
+KFV=$(rpm -q --qf '%{VERSION}' kf6-kcoreaddons)
+dnf5 versionlock add "kf6-*-$KFV-*" >/dev/null
 dnf5 install -y --setopt=install_weak_deps=False --setopt=best=False okular gwenview kcalc haruna skanpage kclock kweather kontact qrca
 dnf5 versionlock clear
 [[ -e /tmp/versionlock.toml ]] && mv /tmp/versionlock.toml $VL   # keep any locks the base had

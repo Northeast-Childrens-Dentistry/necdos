@@ -311,17 +311,15 @@ iso-stable:
     # osbuild only falls back to passing big messages by file when a send fails with
     # EMSGSIZE; a raised wmem_max (Syncthing sets 7 MB) turns that into ENOBUFS instead.
     wmem=$(sysctl -n net.core.wmem_max)
-    trap 'sudo sysctl -qw net.core.wmem_max="$wmem"' EXIT
+    # The build takes 20+ minutes; keep sudo alive so the cleanup at the end doesn't wait for a password.
+    ( while sleep 60; do sudo -n true; done ) & keepalive=$!
+    trap 'kill $keepalive; sudo sysctl -qw net.core.wmem_max="$wmem"' EXIT
     sudo sysctl -w net.core.wmem_max=212992
-    out=$(mktemp -p "$PWD" -d -t _iso.XXXXXXXXXX)
-    sudo podman run --rm -it --privileged --pull=newer --net=host --security-opt label=type:unconfined_t \
-      -v "$PWD/disk_config/iso-kde.toml:/config.toml:ro" -v "$out:/output" \
-      -v /var/lib/containers/storage:/var/lib/containers/storage \
-      "${bib_image}" --type anaconda-iso --use-librepo=True localhost/necdos-iso:stable
     mkdir -p output
-    sudo mv -f "$out"/* output/
-    sudo rmdir "$out"
-    sudo chown -R "$USER:$USER" output/
+    sudo podman run --rm -it --privileged --pull=newer --net=host --security-opt label=type:unconfined_t \
+      -v "$PWD/disk_config/iso-kde.toml:/config.toml:ro" -v "$PWD/output:/output" \
+      -v /var/lib/containers/storage:/var/lib/containers/storage \
+      "${bib_image}" --type anaconda-iso --use-librepo=True --chown "$(id -u):$(id -g)" localhost/necdos-iso:stable
     sudo podman rmi localhost/necdos-iso:stable >/dev/null
     ls -lh output/bootiso/*.iso
 

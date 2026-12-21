@@ -40,6 +40,9 @@ rm -f /usr/share/applications/dev.getaurora.{discussions,documentation,offline-d
   /usr/share/icons/hicolor/scalable/apps/aurora-{docs,discussions,update}.svg \
   /usr/share/ublue-os/motd/tips/10-tips.md /usr/share/ublue-os/aurora-ascii-logo.txt
 rm -rf /usr/share/doc/aurora
+# "Aurora Preferences" in System Settings only switches the PC to an Aurora image (any admin, no password,
+# via ublue-rebase) or turns off uupd.timer, which fetches NECD updates. Same policy as ujust rebase-helper.
+dnf5 remove -y kcm_ublue
 
 # Friendlier app names for non-technical users: change only the menu entry's display name
 # (window titles inside the apps keep their own name). Keywords keep the old name searchable.
@@ -122,6 +125,14 @@ ujust toggle-devmode | grep -q "not available on NECD OS"
 test "$(jq -r .base /usr/share/necdos/release.json)" = "$BASE_IMAGE"
 test "$(jq -r '."image-tag"' /usr/share/ublue-os/image-info.json)" = "$IMAGE_TAG"
 test -e /usr/lib/systemd/system/uupd.timer   # Aurora's updater stages the updates this timer activates
+if rpm -q kcm_ublue; then exit 1; fi
+test ! -e /usr/libexec/ublue-rebase
+test ! -e /usr/share/polkit-1/rules.d/21-ublue-rebase.rules
+grep -qx 'OnCalendar=\*-\*-\* 01:00:00' /usr/lib/systemd/system/uupd.timer.d/necd.conf   # staged before the 02:00 reboot check
+# Only uupd fetches updates; these would stage or reboot on their own schedule.
+for t in bootc-fetch-apply-updates.timer rpm-ostreed-automatic.timer; do
+  if ls /etc/systemd/system/*.wants/$t /usr/lib/systemd/system/*.wants/$t 2>/dev/null; then exit 1; fi
+done
 test -L /etc/systemd/system/timers.target.wants/necd-update-reboot.timer
 if grep -q '^Persistent=' /usr/lib/systemd/system/necd-update-reboot.timer; then exit 1; fi   # `! grep` would not fail under set -e
 test -x /usr/libexec/necd-update-reboot
@@ -151,7 +162,7 @@ K=/usr/share/kde-settings/kde-profile/default/xdg/kglobalshortcutsrc
 grep -qx 'Log Out=Ctrl+Shift+Esc,Ctrl+Shift+Esc,Show Logout Screen' "$K"
 grep -qx '_launch=Ctrl+Alt+Del\\tMeta+Esc' "$K"
 test -e /usr/share/applications/org.kde.plasma-systemmonitor.desktop
-! grep -rqi aurora /usr/share/plasma/plasma-welcome
+if grep -rqi aurora /usr/share/plasma/plasma-welcome; then exit 1; fi   # `! grep` would not fail under set -e
 for lf in aurora auroralight; do
   grep -q 'applications:necd-carestack.desktop' $LF/dev.getaurora.$lf.desktop/contents/layouts/org.kde.plasma.desktop-layout.js
   grep -q '/usr/share/necdos/branding/logo.svg' $LF/dev.getaurora.$lf.desktop/contents/plasmoidsetupscripts/org.kde.plasma.kickoff.js
@@ -175,6 +186,7 @@ done
 # ujust kevcops / removekevcops (personal setup)
 test -d /usr/share/icons/Papirus
 test -x /usr/libexec/necd/kevcops
+grep -q "GIT_ASKPASS=/bin/false" /usr/libexec/necd/kevcops   # no GitHub password prompt (KDE GUI askpass)
 bash -n /usr/share/necdos/kevcops/kevcops.sh
 test -s /usr/share/necdos/kevcops/layout.js
 test -s /usr/share/necdos/kevcops/assets/aurorae/Orchis-dark/metadata.desktop

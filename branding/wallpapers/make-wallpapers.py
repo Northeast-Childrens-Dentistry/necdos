@@ -274,23 +274,162 @@ def doodle_corner(im):
     return Image.fromarray(a)
 
 
+# Every Doodle canvas is filled edge to edge with whole drawings: the export goes where it always
+# did (logos unchanged), drawings that an edge would slice are taken out, and every gap is filled
+# with complete drawings copied from the export at the same size and spacing. Nothing touches or
+# crosses an edge, and the two logo boxes keep a clear margin. Boxes are in the 3840x2160 export.
+DOODLE_PROTECT = [(37, 41, 500, 362),                       # wordmark box, top left
+                  (DOODLE_LOGO[0] + DOODLE_LOGO_SHIFT[0], DOODLE_LOGO[1] + DOODLE_LOGO_SHIFT[1],
+                   DOODLE_LOGO[2] + DOODLE_LOGO_SHIFT[0], DOODLE_LOGO[3] + DOODLE_LOGO_SHIFT[1])]
+GAP = 42  # free space kept around each new drawing at 3840 wide (the export averages ~30, plus specks)
+
+
+def _drawings(a, bg):
+    ink = np.abs(a.astype(int) - bg).sum(2) > 30
+    lab, _ = ndimage.label(ndimage.binary_dilation(ink, iterations=4))
+    return ink, lab, ndimage.find_objects(lab)
+
+
+def _hits(s, boxes):
+    return any(s[1].start < x1 and s[1].stop > x0 and s[0].start < y1 and s[0].stop > y0
+               for x0, y0, x1, y1 in boxes)
+
+
+def doodle_sprites(a, bg):
+    """Every whole drawing in the export except the logos, as (pixels, mask)."""
+    _, lab, sl = _drawings(a, bg)
+    out = []
+    for i, s in enumerate(sl, 1):
+        h, w = s[0].stop - s[0].start, s[1].stop - s[1].start
+        if max(h, w) >= 56 and not _hits(s, DOODLE_PROTECT):  # no specks: they read as noise
+            out.append((a[s].copy(), ndimage.binary_fill_holes(lab[s] == i)))
+    return out
+
+
+def doodle_canvas(art, W, H, scale=1.0, at=(0, 0), seed=1):
+    """art (the 3840x2160 export after doodle_corner) scaled by scale with its top left at `at`,
+    on a W x H canvas filled edge to edge with whole drawings."""
+    src = np.array(art.convert("RGB"))
+    bg = src[8, 8].copy()
+    sprites = doodle_sprites(src, bg)
+    if scale != 1:
+        art = art.resize((round(art.width * scale), round(art.height * scale)), Image.LANCZOS)
+        sprites = [(np.array(Image.fromarray(p).resize((max(1, round(p.shape[1] * scale)),
+                                                        max(1, round(p.shape[0] * scale))),
+                                                       Image.LANCZOS)),
+                    np.array(Image.fromarray(m).resize((max(1, round(m.shape[1] * scale)),
+                                                        max(1, round(m.shape[0] * scale))))))
+                   for p, m in sprites]
+    a = np.empty((H, W, 3), np.uint8)
+    a[:] = bg
+    ax, ay = at
+    x0, y0 = max(ax, 0), max(ay, 0)
+    x1, y1 = min(ax + art.width, W), min(ay + art.height, H)
+    a[y0:y1, x0:x1] = np.array(art.convert("RGB"))[y0 - ay:y1 - ay, x0 - ax:x1 - ax]
+    protect = [(ax + bx0 * scale, ay + by0 * scale, ax + bx1 * scale, ay + by1 * scale)
+               for bx0, by0, bx1, by1 in DOODLE_PROTECT]
+    # Take out drawings sliced by the canvas edge or by the edge of the placed export.
+    # Only that space and the space outside the export get new drawings; the export's own
+    # layout is kept as it is.
+    ink, lab, sl = _drawings(a, bg)
+    cut = [x0 + 2, y0 + 2, x1 - 2, y1 - 2]
+    free = np.ones((H, W), bool)
+    free[y0:y1, x0:x1] = False
+    for i, s in enumerate(sl, 1):
+        if s[1].start <= max(0, cut[0]) or s[0].start <= max(0, cut[1]) or \
+           s[1].stop >= min(W, cut[2]) or s[0].stop >= min(H, cut[3]):
+            if not _hits(s, protect):
+                a[s][lab[s] == i] = bg
+                free[s] = True
+    ink = np.abs(a.astype(int) - bg).sum(2) > 30
+    gap = max(2, round(GAP * scale))
+    occ = (ndimage.distance_transform_edt(~ink) < gap) | ~free
+    for px0, py0, px1, py1 in protect:
+        occ[max(0, int(py0) - 2 * gap):int(py1) + 2 * gap, max(0, int(px0) - 2 * gap):int(px1) + 2 * gap] = True
+    # Place at quarter resolution: put a drawing in the middle of the biggest gap, again and again.
+    # ponytail: greedy biggest-gap fill, not an optimal packing; good enough for a scattered pattern.
+    q = 4
+    Hq, Wq = -(-H // q), -(-W // q)
+    oq = np.ones((Hq + 2, Wq + 2), bool)          # one-cell border: drawings stay inside the edges
+    pad = np.zeros((Hq * q, Wq * q), bool)
+    pad[:H, :W] = occ
+    pad[H:, :] = pad[:, W:] = True
+    oq[1:-1, 1:-1] = pad.reshape(Hq, q, Wq, q).any((1, 3))
+    grow = max(1, gap // q)
+    sq = []
+    for p, m in sprites:
+        mq = np.zeros((-(-m.shape[0] // q) * q, -(-m.shape[1] // q) * q), bool)
+        mq[:m.shape[0], :m.shape[1]] = m
+        mq = mq.reshape(mq.shape[0] // q, q, mq.shape[1] // q, q).any((1, 3))
+        sq.append(mq)
+    rng = np.random.default_rng(seed)
+    uses = np.zeros(len(sprites))
+    radius = np.array([max(mq.shape) / 2 for mq in sq])
+    smallest = radius.min()
+    R = int(radius.max() * 1.3) + 2   # distances above R never matter, so updates stay local
+    dist = np.minimum(ndimage.distance_transform_edt(~oq), R)
+
+    def refresh(y0, x0, y1, x1):
+        Y0, X0 = max(0, y0 - 2 * R), max(0, x0 - 2 * R)
+        Y1, X1 = min(oq.shape[0], y1 + 2 * R), min(oq.shape[1], x1 + 2 * R)
+        d = np.minimum(ndimage.distance_transform_edt(~oq[Y0:Y1, X0:X1]), R)
+        iy0, ix0 = max(0, y0 - R), max(0, x0 - R)
+        iy1, ix1 = min(oq.shape[0], y1 + R), min(oq.shape[1], x1 + R)
+        dist[iy0:iy1, ix0:ix1] = d[iy0 - Y0:iy1 - Y0, ix0 - X0:ix1 - X0]
+
+    while True:
+        cy, cx = np.unravel_index(dist.argmax(), dist.shape)
+        r = dist[cy, cx]
+        if r < smallest:
+            break
+        cand = np.nonzero(radius <= r * 1.3)[0]
+        weight = radius[cand] ** 3 / (1 + uses[cand]) ** 3   # favour big drawings, rotate repeats
+        placed = False
+        for k in rng.choice(cand, size=min(12, len(cand)), replace=False, p=weight / weight.sum()):
+            mq = sq[k]
+            ty, tx = cy - mq.shape[0] // 2, cx - mq.shape[1] // 2
+            if ty < 1 or tx < 1 or ty + mq.shape[0] > Hq + 1 or tx + mq.shape[1] > Wq + 1:
+                continue
+            if (oq[ty:ty + mq.shape[0], tx:tx + mq.shape[1]] & mq).any():
+                continue
+            p, m = sprites[k]
+            fy, fx = (ty - 1) * q, (tx - 1) * q
+            h, w = min(m.shape[0], H - fy), min(m.shape[1], W - fx)
+            a[fy:fy + h, fx:fx + w][m[:h, :w]] = p[:h, :w][m[:h, :w]]
+            oq[ty:ty + mq.shape[0], tx:tx + mq.shape[1]] |= ndimage.binary_dilation(
+                np.pad(mq, grow), iterations=grow)[grow:-grow, grow:-grow]
+            uses[k] += 1
+            refresh(ty, tx, ty + mq.shape[0], tx + mq.shape[1])
+            placed = True
+            break
+        if not placed:   # nothing fits here: close this gap and try the next one
+            rr = int(max(1, r * 0.5))
+            yy, xx = np.ogrid[-rr:rr + 1, -rr:rr + 1]
+            y0, x0 = cy - rr, cx - rr
+            win = oq[max(0, y0):cy + rr + 1, max(0, x0):cx + rr + 1]
+            disk = (yy ** 2 + xx ** 2 <= rr ** 2)[max(0, y0) - y0:, max(0, x0) - x0:][:win.shape[0], :win.shape[1]]
+            win |= disk
+            refresh(max(0, y0), max(0, x0), cy + rr + 1, cx + rr + 1)
+    return Image.fromarray(a)
+
+
 def full_bleed_package(name, im, title=None):
-    """im (3840x2160) edge to edge at 16:9. Taller screens get the full width with the extra
-    height in the background colour, a third above and two thirds below (behind the taskbar)."""
+    """im (3840x2160) as a filled canvas for every screen shape. Taller screens keep the export
+    where it was (a third of the extra height above it), so the logos don't move."""
     d = package(name, title or name.replace("NECD-", "NECD ").replace("-", " "))
     for f in d.glob("*"):
         f.unlink()
     w = im.width
-    bg = im.getpixel((8, 8))
-    im.save(d / "3840x2160.png")
-    im.resize((1920, 1080), Image.LANCZOS).save(d / "1920x1080.png")
     with tempfile.TemporaryDirectory() as tmp:
-        for h in ASPECTS[1:]:
-            out = Image.new("RGB", (w, h), bg)
-            out.paste(im, (0, (h - im.height) // 3))
-            png = Path(tmp) / "v.png"
-            out.save(png)
-            jxl(png, d / f"{w}x{h}.jxl")
+        for h in ASPECTS:
+            out = doodle_canvas(im, w, h, at=(0, (h - im.height) // 3))
+            if h == 2160:
+                out.save(d / "3840x2160.png")
+                out.resize((1920, 1080), Image.LANCZOS).save(d / "1920x1080.png")
+            else:
+                png = Path(tmp) / "v.png"
+                out.save(png)
+                jxl(png, d / f"{w}x{h}.jxl")
     return d
 
 
@@ -323,15 +462,19 @@ def make_default():
     for n in ("default.jxl", "default-dark.jxl"):
         jxl(d / "1920x1080.png", SHARE / "backgrounds" / n)
     with tempfile.TemporaryDirectory() as tmp:
-        big = safe_area(src, SETUP_SCALE)
+        # Logos stay small and central (they must survive plasma-setup's crop and zoom); the
+        # drawings around them run to every edge.
+        aw, ah = round(src.width * SETUP_SCALE), round(src.height * SETUP_SCALE)
+        big = doodle_canvas(src, 3840, 2160, SETUP_SCALE, ((3840 - aw) // 2, (2160 - ah) // 2))
         d = package("Aurora", "NECD OS")
         bigp = Path(tmp) / "aurora.png"
         big.save(bigp)
         big.resize((1920, 1080), Image.LANCZOS).save(d / "1920x1080.png")
         jxl(bigp, d / "3840x2160.jxl")
-        portrait = Image.new("RGB", (1440, 2960), CREAM)
-        portrait.paste(big.resize((1440, 810), Image.LANCZOS), (0, (2960 - 810) // 2))
-        portrait.save(d / "1440x2960.png")
+        ps = SETUP_SCALE * 1440 / 3840
+        pw, ph = round(src.width * ps), round(src.height * ps)
+        doodle_canvas(src, 1440, 2960, ps, ((1440 - pw) // 2, (2960 - ph) // 2)).save(
+            d / "1440x2960.png")
     tall_variants(LOCK)
     print("default:", DEFAULT)
 

@@ -114,21 +114,39 @@ undo() {
 
 # ---------------------------------------------------------------- apply
 apply() {
+  # Ask for the password once, up front, and keep sudo valid for the whole run (downloads outlast its timeout).
+  echo "kevcops needs your password once for system packages."
+  sudo -v
+  ( while sleep 50; do sudo -n -v 2>/dev/null || exit; done ) & KEEPALIVE=$!
+  mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}"
+  TMPD=$(mktemp -d -p "${XDG_CACHE_HOME:-$HOME/.cache}")   # not /tmp (RAM-backed): oneAPI alone is GBs
+  trap 'kill "${KEEPALIVE:-}" 2>/dev/null; rm -rf "${TMPD:-}"' EXIT
+  local tmp=$TMPD
+
   say "Flatpaks (per user, from Flathub)"
   flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-  local tmp; tmp=$(mktemp -d -p "${XDG_CACHE_HOME:-$HOME/.cache}")   # not /tmp: oneAPI alone is GBs
-  trap 'rm -rf "$tmp"' EXIT
+  local want=()
   for id in "${FLATPAKS[@]}"; do
     if flatpak info "$id" >/dev/null 2>&1; then owns flatpak "$id" || echo "  $id already installed; not managed"; continue; fi
-    flatpak install --user -y --noninteractive flathub "$id" && own flatpak "$id" || warn "flatpak $id failed"
+    want+=("$id")
   done
+  if ((${#want[@]})); then   # one transaction: shared runtimes download once
+    flatpak install --user -y --noninteractive flathub "${want[@]}" || warn "some Flatpaks failed"
+    for id in "${want[@]}"; do flatpak info "$id" >/dev/null 2>&1 && own flatpak "$id" || warn "flatpak $id failed"; done
+  fi
 
   say "Command-line tools and dev stacks (Homebrew)"
   [[ -x $BREW ]] || { warn "Homebrew isn't set up yet (brew-setup.service runs at first boot); skipping"; BREWS=(); }
+  want=()
   for f in "${BREWS[@]}"; do
     if "$BREW" list --formula "$f" >/dev/null 2>&1; then owns brew "$f" || echo "  $f already installed; not managed"; continue; fi
-    "$BREW" install "$f" && own brew "$f" || warn "brew $f failed"
+    want+=("$f")
   done
+  if ((${#want[@]})); then   # one call; HOMEBREW_ASK (set by the base image) would stop for y/n on every formula
+    env -u HOMEBREW_ASK HOMEBREW_NO_ENV_HINTS=1 NONINTERACTIVE=1 "$BREW" install "${want[@]}" </dev/null ||
+      warn "some formulas failed"
+    for f in "${want[@]}"; do "$BREW" list --formula "$f" >/dev/null 2>&1 && own brew "$f" || warn "brew $f failed"; done
+  fi
 
   say "Flatpak bundles from GitHub releases"
   local b id repo re url
@@ -182,9 +200,9 @@ REPO
     local args=(); for p in "${add[@]}"; do args+=("--install=$p"); done
     sudo rpm-ostree uninstall "${swap[@]}" "${args[@]}" && ok=1
   elif ((${#add[@]})); then
-    if sudo rpm-ostree install --idempotent --apply-live "${add[@]}"; then ok=1 live=1
+    if sudo rpm-ostree install -y --idempotent --apply-live "${add[@]}"; then ok=1 live=1
     # Live apply is refused when an OS update is already staged; then it all lands at the next restart.
-    elif sudo rpm-ostree install --idempotent "${add[@]}"; then ok=1; fi
+    elif sudo rpm-ostree install -y --idempotent "${add[@]}"; then ok=1; fi
   fi
   if ((ok)); then
     for name in "${names[@]}"; do
@@ -232,7 +250,7 @@ REPO
   elif ! owns path "$HOME/intel"; then
     echo "  Large download (several GB)."
     fetch "$ONEAPI_URL" "$tmp/oneapi.sh" && echo "$ONEAPI_SHA256  $tmp/oneapi.sh" | sha256sum -c --quiet - &&
-      sh "$tmp/oneapi.sh" -f "$tmp/oneapi" -a --silent --eula accept --install-dir "$HOME/intel/oneapi" &&
+      TMPDIR=$tmp sh "$tmp/oneapi.sh" -f "$tmp/oneapi" -a --silent --eula accept --install-dir "$HOME/intel/oneapi" &&
       own path "$HOME/intel" && echo "  Use it with: source ~/intel/oneapi/setvars.sh" || warn "oneAPI failed"
     rm -rf "$tmp/oneapi.sh" "$tmp/oneapi"
   fi

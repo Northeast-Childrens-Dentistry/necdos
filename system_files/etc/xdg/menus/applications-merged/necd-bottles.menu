@@ -1,0 +1,14 @@
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
+ "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<!-- NECD OS: Bottles (Windows apps) lists itself under Games; show it under Utilities instead. -->
+<Menu>
+  <Name>Applications</Name>
+  <Menu>
+    <Name>Games</Name>
+    <Exclude><Filename>com.usebottles.bottles.desktop</Filename></Exclude>
+  </Menu>
+  <Menu>
+    <Name>Utilities</Name>
+    <Include><Filename>com.usebottles.bottles.desktop</Filename></Include>
+  </Menu>
+</Menu>

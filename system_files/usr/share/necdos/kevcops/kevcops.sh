@@ -18,12 +18,7 @@ FLATPAKS=(
   # creative
   com.obsproject.Studio
 )
-BREWS=(
-  # CLI
-  bat eza btop glances chezmoi rclone aria2 jq tlrc duf grc jp2a git-lfs htop tree wget sevenzip syncthing cosign codex gh
-  # dev stacks
-  uv pyenv go node php dotnet postgresql@17 mariadb
-)
+BREWS=(bat eza btop jq git-lfs tree wget codex gh uv)   # anything else: brew install it when it's needed
 # Flatpak bundles from GitHub releases (not on Flathub): app id|repo|asset regex
 BUNDLES=(
   "ai.storyteller.photocraft|storytold/photocraft|linux-x86_64\\.flatpak$"
@@ -36,13 +31,9 @@ REPO_RPMS=(alacritty rsms-inter-fonts jetbrains-mono-fonts-all pop-icon-theme)
 # Standalone RPMs (no repo): name|source. Each run installs a newer release if there is one.
 URL_RPMS=(
   "penguin-mail|github:c9dev/penguin-mail:x86_64\\.rpm$"   # RPM, not the Flatpak bundle: agents need the host
-  "claude-desktop-unofficial|github:aaddrick/claude-desktop-debian:x86_64\\.rpm$"
 )
 WHATSAPP=xeco23/WasIstLos   # archived 2024 and gone from Flathub: only an AppImage is left
 NERD_FONT=JetBrainsMono
-# Intel's per-user offline installer, pinned (same file and checksum as Arch's intel-oneapi-toolkit).
-ONEAPI_URL=https://registrationcenter-download.intel.com/akdlm/IRC_NAS/c9c3d3e3-ddb4-490e-bb41-6e9041ba32a7/intel-oneapi-toolkit-2026.0.1.27_offline.sh
-ONEAPI_SHA256=30231d00de0108892ea6d50e785091b40cb8790bb006bca5e4f5e64735a33cfa
 CODIUM_EXTENSIONS=(anthropic.claude-code redhat.vscode-yaml github.vscode-github-actions expo.vscode-expo-tools
                    ms-python.python ms-python.debugpy ms-toolsai.jupyter openai.chatgpt)
 THEME=catppuccin
@@ -119,7 +110,7 @@ apply() {
   sudo -v
   ( while sleep 50; do sudo -n -v 2>/dev/null || exit; done ) & KEEPALIVE=$!
   mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}"
-  TMPD=$(mktemp -d -p "${XDG_CACHE_HOME:-$HOME/.cache}")   # not /tmp (RAM-backed): oneAPI alone is GBs
+  TMPD=$(mktemp -d -p "${XDG_CACHE_HOME:-$HOME/.cache}")   # not /tmp (RAM-backed): downloads can be large
   trap 'kill "${KEEPALIVE:-}" 2>/dev/null; rm -rf "${TMPD:-}"' EXIT
   local tmp=$TMPD
 
@@ -245,16 +236,6 @@ REPO
       { own path "$fonts"; fc-cache -f "$fonts" >/dev/null; echo "$url" > "$STATE/src-nerdfont"; } || warn "Nerd Font failed"
   fi
 
-  say "Intel oneAPI (per-user, ~/intel)"
-  if [[ -e $HOME/intel ]] && ! owns path "$HOME/intel"; then echo "  ~/intel already exists; not managed"
-  elif ! owns path "$HOME/intel"; then
-    echo "  Large download (several GB)."
-    fetch "$ONEAPI_URL" "$tmp/oneapi.sh" && echo "$ONEAPI_SHA256  $tmp/oneapi.sh" | sha256sum -c --quiet - &&
-      TMPDIR=$tmp sh "$tmp/oneapi.sh" -f "$tmp/oneapi" -a --silent --eula accept --install-dir "$HOME/intel/oneapi" &&
-      own path "$HOME/intel" && echo "  Use it with: source ~/intel/oneapi/setvars.sh" || warn "oneAPI failed"
-    rm -rf "$tmp/oneapi.sh" "$tmp/oneapi"
-  fi
-
   say "Pods (AirPods widget, official installer)"
   if [[ -d $DATA/pods ]] && ! owns pods -; then echo "  already installed; not managed"
   else curl -fsSL https://github.com/superultrainc/pods/releases/latest/download/install.sh | sh && own pods - || warn "Pods failed"; fi
@@ -364,6 +345,7 @@ reconcile() {
     esac
   done < <(cat "$LEDGER")
   flush_rpms
+  [[ -x $BREW ]] && "$BREW" autoremove >/dev/null 2>&1 || true   # dependencies of formulas just removed
 }
 
 remove() {

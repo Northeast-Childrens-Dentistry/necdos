@@ -102,6 +102,9 @@ chmod 0644 /usr/share/necdos/release.json
 # Papirus icons: plasma-themer (run by `ujust kevcops`) only reads them from /usr/share/icons.
 dnf5 install -y --setopt=install_weak_deps=False papirus-icon-theme
 
+# GitHub CLI: `ujust necd-box` and `ujust kevcops` sign in with `gh auth login` to fetch from private NECD repos.
+dnf5 install -y --setopt=install_weak_deps=False gh
+
 # Boot splash: Aurora's bgrt theme shows spinner/watermark.png at the bottom; system_files replaced it with
 # the NECD wordmark. Plymouth runs from the initramfs, so rebuild it (last, after every dnf install) the way
 # Aurora does; /usr/lib/dracut/dracut.conf.d already sets hostonly=no and the ostree/bootc modules.

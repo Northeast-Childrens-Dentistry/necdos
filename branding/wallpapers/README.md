@@ -15,7 +15,7 @@ Needs Chrome or Chromium, `python-pillow` and `ffmpeg` with libjxl (Arch: `sudo 
 | NECD-Super-Kid | super-kid.svg |
 | NECD-Astronaut-Girl | astronaut-girl.svg |
 | NECD-Three-Kids-Standing | 3-kids-standing.svg |
-| NECD-Doodle-Cream-Color | Figma Doodle export, not rendered by this script; `--default` derives `NECD-Desktop/` (desktop default, logos clear the taskbar) and `Aurora/` (first-boot screens, smaller art that survives plasma-setup's crop and 1.2x zoom) |
+| NECD-Doodle-* (8 colours) | Figma Doodle exports in `src/doodles/`, not rendered; Cream-Color also becomes `NECD-Desktop/` (desktop default) and `Aurora/` (first-boot screens, smaller art that survives plasma-setup's crop and 1.2x zoom) |
 | NECD-Kids-on-Toothpaste | 3-kids-on-toothpaste.svg |
 | NECD-Girl-Walking-Dog | girl-walking-dog.svg |
 | NECD-Reading-Boy | reading-boy-1.svg |
@@ -25,5 +25,7 @@ Needs Chrome or Chromium, `python-pillow` and `ffmpeg` with libjxl (Arch: `sudo 
 | NECD-Logo-Multicolor (lock and login) | bubble-color.svg |
 
 Scenes marked `inverse=True` (the six with kids) also get a `NECD-<Name>-Inverse` wallpaper: the card colour fills the screen, the art sits on a cream card, and the wordmark and logo stay in place, each in its own cream box. Logo-Cream and Logo-Multicolor show the name as a one-line pill at lower right.
+
+Every desktop wallpaper is the art at 86% inside a margin of its own background colour, with one image per screen shape (16:9, 16:10, 4:3, 5:4), so no screen crops a logo and none sits under the taskbar. `--default` rebuilds only the Doodles, NECD-Desktop and Aurora. Logo-Multicolor stays full-bleed (lock and login screens have no taskbar).
 
 Every wallpaper also uses `wordmark-black.svg` and/or `bubble-color.svg`; the pill on Logo-Multicolor is set in Macan Regular.

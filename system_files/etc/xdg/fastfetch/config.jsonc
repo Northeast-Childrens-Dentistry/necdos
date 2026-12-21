@@ -12,17 +12,20 @@
     "host",
     "kernel",
     "uptime",
-    "packages",
+    // combined: flatpak-system + flatpak-user as one "flatpak" count, so the line fits beside the logo
+    { "type": "packages", "combined": true },
     "shell",
     "display",
     "de",
     "wm",
     "terminal",
     "cpu",
-    "gpu",
+    // name only (no "[Integrated]") so the line doesn't wrap
+    { "type": "gpu", "format": "{name}" },
     "memory",
     "swap",
-    "disk",
+    // hide the read-only image (/ is an overlay); the real disk shows once
+    { "type": "disk", "hideFS": "overlay" },
     "localip",
     "battery",
     "break",

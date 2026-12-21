@@ -13,19 +13,12 @@ here=$(cd "$(dirname "$0")" && pwd)
 # ---------------------------------------------------------------- manifest
 FLATPAKS=(
   # everyday
-  com.vscodium.codium org.mozilla.Thunderbird md.obsidian.Obsidian com.spotify.Client dev.vencord.Vesktop
-  org.localsend.localsend_app com.dropbox.Client com.protonvpn.www org.chromium.Chromium
-  org.qbittorrent.qBittorrent org.kde.konversation org.raspberrypi.rpi-imager org.fedoraproject.MediaWriter
-  net.meshlab.MeshLab com.github.IsmaelMartinez.teams_for_linux
-  # creative / 3D
-  org.blender.Blender org.freecad.FreeCAD org.inkscape.Inkscape org.gnome.meld com.obsproject.Studio
+  com.vscodium.codium md.obsidian.Obsidian com.spotify.Client dev.vencord.Vesktop
+  org.localsend.localsend_app net.meshlab.MeshLab com.github.IsmaelMartinez.teams_for_linux
+  # creative
+  com.obsproject.Studio
 )
-BREWS=(
-  # CLI
-  bat eza btop glances chezmoi rclone aria2 jq tlrc duf grc jp2a git-lfs htop tree wget sevenzip syncthing cosign codex gh
-  # dev stacks
-  uv pyenv go node php dotnet postgresql@17 mariadb
-)
+BREWS=(bat eza btop jq git-lfs tree wget codex gh uv)   # anything else: brew install it when it's needed
 # Flatpak bundles from GitHub releases (not on Flathub): app id|repo|asset regex
 BUNDLES=(
   "ai.storyteller.photocraft|storytold/photocraft|linux-x86_64\\.flatpak$"
@@ -38,13 +31,9 @@ REPO_RPMS=(alacritty rsms-inter-fonts jetbrains-mono-fonts-all pop-icon-theme)
 # Standalone RPMs (no repo): name|source. Each run installs a newer release if there is one.
 URL_RPMS=(
   "penguin-mail|github:c9dev/penguin-mail:x86_64\\.rpm$"   # RPM, not the Flatpak bundle: agents need the host
-  "claude-desktop-unofficial|github:aaddrick/claude-desktop-debian:x86_64\\.rpm$"
 )
 WHATSAPP=xeco23/WasIstLos   # archived 2024 and gone from Flathub: only an AppImage is left
 NERD_FONT=JetBrainsMono
-# Intel's per-user offline installer, pinned (same file and checksum as Arch's intel-oneapi-toolkit).
-ONEAPI_URL=https://registrationcenter-download.intel.com/akdlm/IRC_NAS/c9c3d3e3-ddb4-490e-bb41-6e9041ba32a7/intel-oneapi-toolkit-2026.0.1.27_offline.sh
-ONEAPI_SHA256=30231d00de0108892ea6d50e785091b40cb8790bb006bca5e4f5e64735a33cfa
 CODIUM_EXTENSIONS=(anthropic.claude-code redhat.vscode-yaml github.vscode-github-actions expo.vscode-expo-tools
                    ms-python.python ms-python.debugpy ms-toolsai.jupyter openai.chatgpt)
 THEME=catppuccin
@@ -116,21 +105,39 @@ undo() {
 
 # ---------------------------------------------------------------- apply
 apply() {
+  # Ask for the password once, up front, and keep sudo valid for the whole run (downloads outlast its timeout).
+  echo "kevcops needs your password once for system packages."
+  sudo -v
+  ( while sleep 50; do sudo -n -v 2>/dev/null || exit; done ) & KEEPALIVE=$!
+  mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}"
+  TMPD=$(mktemp -d -p "${XDG_CACHE_HOME:-$HOME/.cache}")   # not /tmp (RAM-backed): downloads can be large
+  trap 'kill "${KEEPALIVE:-}" 2>/dev/null; rm -rf "${TMPD:-}"' EXIT
+  local tmp=$TMPD
+
   say "Flatpaks (per user, from Flathub)"
   flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-  local tmp; tmp=$(mktemp -d -p "${XDG_CACHE_HOME:-$HOME/.cache}")   # not /tmp: oneAPI alone is GBs
-  trap 'rm -rf "$tmp"' EXIT
+  local want=()
   for id in "${FLATPAKS[@]}"; do
     if flatpak info "$id" >/dev/null 2>&1; then owns flatpak "$id" || echo "  $id already installed; not managed"; continue; fi
-    flatpak install --user -y --noninteractive flathub "$id" && own flatpak "$id" || warn "flatpak $id failed"
+    want+=("$id")
   done
+  if ((${#want[@]})); then   # one transaction: shared runtimes download once
+    flatpak install --user -y --noninteractive flathub "${want[@]}" || warn "some Flatpaks failed"
+    for id in "${want[@]}"; do flatpak info "$id" >/dev/null 2>&1 && own flatpak "$id" || warn "flatpak $id failed"; done
+  fi
 
   say "Command-line tools and dev stacks (Homebrew)"
   [[ -x $BREW ]] || { warn "Homebrew isn't set up yet (brew-setup.service runs at first boot); skipping"; BREWS=(); }
+  want=()
   for f in "${BREWS[@]}"; do
     if "$BREW" list --formula "$f" >/dev/null 2>&1; then owns brew "$f" || echo "  $f already installed; not managed"; continue; fi
-    "$BREW" install "$f" && own brew "$f" || warn "brew $f failed"
+    want+=("$f")
   done
+  if ((${#want[@]})); then   # one call; HOMEBREW_ASK (set by the base image) would stop for y/n on every formula
+    env -u HOMEBREW_ASK HOMEBREW_NO_ENV_HINTS=1 NONINTERACTIVE=1 "$BREW" install "${want[@]}" </dev/null ||
+      warn "some formulas failed"
+    for f in "${want[@]}"; do "$BREW" list --formula "$f" >/dev/null 2>&1 && own brew "$f" || warn "brew $f failed"; done
+  fi
 
   say "Flatpak bundles from GitHub releases"
   local b id repo re url
@@ -184,9 +191,9 @@ REPO
     local args=(); for p in "${add[@]}"; do args+=("--install=$p"); done
     sudo rpm-ostree uninstall "${swap[@]}" "${args[@]}" && ok=1
   elif ((${#add[@]})); then
-    if sudo rpm-ostree install --idempotent --apply-live "${add[@]}"; then ok=1 live=1
+    if sudo rpm-ostree install -y --idempotent --apply-live "${add[@]}"; then ok=1 live=1
     # Live apply is refused when an OS update is already staged; then it all lands at the next restart.
-    elif sudo rpm-ostree install --idempotent "${add[@]}"; then ok=1; fi
+    elif sudo rpm-ostree install -y --idempotent "${add[@]}"; then ok=1; fi
   fi
   if ((ok)); then
     for name in "${names[@]}"; do
@@ -228,20 +235,6 @@ REPO
     fetch "$url" "$tmp/nf.tar.xz" && rm -rf "$fonts" && mkdir -p "$fonts" && tar xJf "$tmp/nf.tar.xz" -C "$fonts" &&
       { own path "$fonts"; fc-cache -f "$fonts" >/dev/null; echo "$url" > "$STATE/src-nerdfont"; } || warn "Nerd Font failed"
   fi
-
-  say "Intel oneAPI (per-user, ~/intel)"
-  if [[ -e $HOME/intel ]] && ! owns path "$HOME/intel"; then echo "  ~/intel already exists; not managed"
-  elif ! owns path "$HOME/intel"; then
-    echo "  Large download (several GB)."
-    fetch "$ONEAPI_URL" "$tmp/oneapi.sh" && echo "$ONEAPI_SHA256  $tmp/oneapi.sh" | sha256sum -c --quiet - &&
-      sh "$tmp/oneapi.sh" -f "$tmp/oneapi" -a --silent --eula accept --install-dir "$HOME/intel/oneapi" &&
-      own path "$HOME/intel" && echo "  Use it with: source ~/intel/oneapi/setvars.sh" || warn "oneAPI failed"
-    rm -rf "$tmp/oneapi.sh" "$tmp/oneapi"
-  fi
-
-  say "Claude Code (official installer)"
-  if command -v claude >/dev/null && ! owns claude -; then echo "  already installed; not managed"
-  else curl -fsSL https://claude.ai/install.sh | bash && own claude - || warn "Claude Code failed"; fi
 
   say "Pods (AirPods widget, official installer)"
   if [[ -d $DATA/pods ]] && ! owns pods -; then echo "  already installed; not managed"
@@ -308,19 +301,19 @@ JSON
   kw kwinrc Effect-slidingpopups SlideInTime 460; kw kwinrc Effect-slidingpopups SlideOutTime 360
   kw kdeglobals General font "Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
   kw kdeglobals General fixed "JetBrains Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
-  qdbus org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+  qdbus-qt6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
 
   say "KDE: dock and top bar"
-  local pins=(applications:org.kde.dolphin.desktop preferred://browser)
+  local pins=(applications:org.kde.dolphin.desktop applications:com.google.Chrome.desktop)
   local d
   d=$(ls /usr/share/applications/*[Aa]lacritty*.desktop 2>/dev/null | head -n1) && pins+=("applications:$(basename "$d")")
   pins+=(applications:io.github.c9dev.PenguinMail.desktop)
-  pins+=(applications:org.mozilla.Thunderbird.desktop applications:systemsettings.desktop
+  pins+=(applications:org.mozilla.thunderbird_esr.desktop applications:systemsettings.desktop
          applications:necd-carestack.desktop applications:com.vscodium.codium.desktop)
   pins+=(applications:wasistlos.desktop)
   pins+=(applications:com.github.IsmaelMartinez.teams_for_linux.desktop)
   local IFS=,
-  if qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
+  if qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
        "$(sed "s|@LAUNCHERS@|${pins[*]}|" "$here/layout.js")" >/dev/null; then :
   else warn "couldn't reach Plasma; run 'ujust kevcops' from your desktop session for the dock and top bar"; fi
   unset IFS
@@ -335,12 +328,24 @@ reconcile() {
   local kind id
   while read -r kind id; do
     case $kind in
-      flatpak) inlist "$id" "${FLATPAKS[@]}" $(bundle_ids) || { say "No longer listed: $id"; undo flatpak "$id"; } ;;
-      brew)    inlist "$id" "${BREWS[@]}"    || { say "No longer listed: $id"; undo brew "$id"; } ;;
-      rpm)     inlist "$id" "${REPO_RPMS[@]}" nordvpn nordvpn-gui "${URL_RPMS[@]%%|*}" || { say "No longer listed: $id"; undo rpm "$id"; } ;;
+      flatpak)
+        inlist "$id" "${FLATPAKS[@]}" $(bundle_ids) && continue
+        if [[ $id == org.mozilla.Thunderbird ]]; then
+          # Now preinstalled for everyone (as org.mozilla.thunderbird_esr, which Flathub rebased it to). Drop
+          # this user copy once the shared one is there; mail and settings in ~/.var/app are shared by both.
+          flatpak info --system org.mozilla.thunderbird_esr >/dev/null 2>&1 || continue
+          say "Thunderbird is now preinstalled: removing your own copy"
+          flatpak uninstall --user -y --noninteractive org.mozilla.thunderbird_esr 2>/dev/null || true
+          flatpak uninstall --user -y --noninteractive "$id" 2>/dev/null || true
+        else say "No longer listed: $id"; undo flatpak "$id"; fi
+        disown_ flatpak "$id" ;;
+      brew)    inlist "$id" "${BREWS[@]}"    || { say "No longer listed: $id"; undo brew "$id"; disown_ brew "$id"; } ;;
+      rpm)     inlist "$id" "${REPO_RPMS[@]}" nordvpn nordvpn-gui "${URL_RPMS[@]%%|*}" || { say "No longer listed: $id"; undo rpm "$id"; disown_ rpm "$id"; } ;;
+      claude)  disown_ claude - ;;   # now installed for every user at login (user-setup hook), so keep it
     esac
   done < <(cat "$LEDGER")
   flush_rpms
+  [[ -x $BREW ]] && "$BREW" autoremove >/dev/null 2>&1 || true   # dependencies of formulas just removed
 }
 
 remove() {
@@ -352,7 +357,7 @@ remove() {
   flush_rpms
   rm -rf "$STATE" "$DATA/kevcops"
   systemctl --user restart plasma-plasmashell.service 2>/dev/null || true
-  qdbus org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+  qdbus-qt6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
   say "Done. Your files, app data and logins were kept."
 }
 

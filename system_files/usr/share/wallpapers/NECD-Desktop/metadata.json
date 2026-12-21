@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "Northeast Children's Dentistry"
+      }
+    ],
+    "Id": "NECD-Desktop",
+    "Name": "NECD Desktop",
+    "License": "Proprietary, all rights reserved"
+  }
+}

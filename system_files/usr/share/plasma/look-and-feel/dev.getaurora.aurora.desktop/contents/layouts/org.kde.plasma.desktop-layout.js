@@ -14,7 +14,7 @@ for (let i = 0; i < allPanels.length; ++i) {
 
             // NECD OS taskbar: browser and practice apps first.
             widget.writeConfig("launchers", [
-                "applications:google-chrome.desktop",
+                "applications:com.google.Chrome.desktop",
                 "applications:necd-carestack.desktop",
                 "preferred://filemanager",
                 "applications:org.kde.discover.desktop"

@@ -8,7 +8,7 @@ wallpaper, replace its SVG there and re-run:
 
     python3 branding/wallpapers/make-wallpapers.py
 
-Needs: google-chrome (or chromium) for rendering, python3-pillow, ffmpeg with
+Needs: google-chrome (or chromium) for rendering, python3-pillow, numpy, scipy, ffmpeg with
 libjxl for the .jxl defaults. Layout is in a 1920x1080 coordinate space and
 rendered at 2x, so each wallpaper gets 3840x2160.png and 1920x1080.png.
 """
@@ -20,7 +20,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
+from scipy import ndimage
 
 HERE = Path(__file__).resolve().parent
 SRC = HERE / "src"
@@ -224,6 +226,74 @@ def desktop_package(name, im, title=None):
     return d
 
 
+# Doodles are full-bleed (no margin). In the Figma export the NECD bubble sits in the lower-right
+# corner, under the taskbar, so doodle_corner() lifts it up and left (stopping just below the
+# running kids' feet) and moves the drawings it lands on into the space it leaves, where they may
+# run off the screen or under the taskbar. Boxes are in the 3840x2160 export.
+DOODLE_LOGO = (3230, 1886, 3804, 2124)
+DOODLE_LOGO_SHIFT = (-130, -100)
+DOODLE_MOVES = [   # (art box in the export, new top-left)
+    ((3077, 1951, 3192, 2111), (3080, 2040)),  # blue toothpaste
+    ((3252, 1670, 3384, 1836), (3290, 2040)),  # small tooth
+    ((3072, 1741, 3206, 1935), (3500, 2035)),  # planet
+    ((3478, 1743, 3612, 1871), (3705, 1900)),  # owl on a branch
+]
+
+
+def _art_in(ink, box):
+    """Mask of every drawing that lies wholly inside box, holes filled."""
+    lab, _ = ndimage.label(ndimage.binary_dilation(ink, iterations=4))
+    sl = ndimage.find_objects(lab)
+    x0, y0, x1, y1 = box
+    ids = set(np.unique(lab[y0:y1, x0:x1]).tolist()) - {0}
+    keep = [i for i in ids if sl[i - 1][1].start >= x0 - 2 and sl[i - 1][0].start >= y0 - 2
+            and sl[i - 1][1].stop <= x1 + 2 and sl[i - 1][0].stop <= y1 + 2]
+    return ndimage.binary_fill_holes(np.isin(lab, keep))
+
+
+def doodle_corner(im):
+    a = np.array(im.convert("RGB"))
+    bg = a[8, 8].copy()
+    ink = np.abs(a.astype(int) - bg).sum(2) > 30
+    lx, ly = DOODLE_LOGO[0] + DOODLE_LOGO_SHIFT[0], DOODLE_LOGO[1] + DOODLE_LOGO_SHIFT[1]
+    sprites = []
+    for box, (tx, ty) in [(DOODLE_LOGO, (lx, ly))] + DOODLE_MOVES:
+        mk = _art_in(ink, box)
+        ys, xs = np.nonzero(mk)
+        assert len(xs), f"no art in {box}: has the Figma Doodle layout changed?"
+        x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+        sprites.append((a[y0:y1, x0:x1].copy(), mk[y0:y1, x0:x1].copy(),
+                        tx + x0 - box[0], ty + y0 - box[1]))
+        a[mk] = bg
+    H, W = ink.shape
+    for px, mk, tx, ty in sprites:
+        h, w = mk.shape
+        cx0, cy0, cx1, cy1 = max(tx, 0), max(ty, 0), min(tx + w, W), min(ty + h, H)
+        sub = (slice(cy0 - ty, cy1 - ty), slice(cx0 - tx, cx1 - tx))
+        a[cy0:cy1, cx0:cx1][mk[sub]] = px[sub][mk[sub]]
+    return Image.fromarray(a)
+
+
+def full_bleed_package(name, im, title=None):
+    """im (3840x2160) edge to edge at 16:9. Taller screens get the full width with the extra
+    height in the background colour, a third above and two thirds below (behind the taskbar)."""
+    d = package(name, title or name.replace("NECD-", "NECD ").replace("-", " "))
+    for f in d.glob("*"):
+        f.unlink()
+    w = im.width
+    bg = im.getpixel((8, 8))
+    im.save(d / "3840x2160.png")
+    im.resize((1920, 1080), Image.LANCZOS).save(d / "1920x1080.png")
+    with tempfile.TemporaryDirectory() as tmp:
+        for h in ASPECTS[1:]:
+            out = Image.new("RGB", (w, h), bg)
+            out.paste(im, (0, (h - im.height) // 3))
+            png = Path(tmp) / "v.png"
+            out.save(png)
+            jxl(png, d / f"{w}x{h}.jxl")
+    return d
+
+
 def tall_variants(name):
     """16:10, 4:3 and 5:4 copies of a vertical-stripe wallpaper, made by repeating its plain
     top and bottom stripe rows. Plasma picks the image whose aspect matches the screen, so
@@ -247,9 +317,9 @@ def make_default():
     - Aurora/: name hard-coded in Aurora's plasma-setup, first-boot screens only.
     - backgrounds/default*.jxl: the desktop version."""
     for p in sorted(DOODLES.glob("*.png")):
-        desktop_package(p.stem, Image.open(p).convert("RGB"))
-    src = Image.open(DOODLES / f"{DEFAULT}.png").convert("RGB")
-    d = desktop_package("NECD-Desktop", src, "NECD Desktop")
+        full_bleed_package(p.stem, doodle_corner(Image.open(p)))
+    src = doodle_corner(Image.open(DOODLES / f"{DEFAULT}.png"))
+    d = full_bleed_package("NECD-Desktop", src, "NECD Desktop")
     for n in ("default.jxl", "default-dark.jxl"):
         jxl(d / "1920x1080.png", SHARE / "backgrounds" / n)
     with tempfile.TemporaryDirectory() as tmp:

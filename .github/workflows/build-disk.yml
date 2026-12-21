@@ -70,12 +70,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Log in to GHCR (the image is private)
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ACTOR: ${{ github.actor }}
-        run: echo "$TOKEN" | sudo podman login ghcr.io -u "$ACTOR" --password-stdin
-
       # Same steps as `just iso-stable`. bootc-image-builder picks installer repos by os-release ID
       # and can't build for ID=aurora (osbuild/image-builder#2866), so the copy it builds from says
       # ID=fedora; the installed PC's first update replaces /usr with the real stable image.

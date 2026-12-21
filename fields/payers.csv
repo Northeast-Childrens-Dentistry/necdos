@@ -1,0 +1,6 @@
+payer_code,payer_name,payer_type,electronic_payer_id,provider_rep_name,provider_rep_email,provider_phone,portal_url,api_status,notes
+dentaquest_tx,DentaQuest (Texas Medicaid and CHIP),medicaid_dental,,,,1-800-896-2374,https://www.dentaquest.com/texas,not_started,Developer form: https://dentaquest.com/en/interoperability-api
+mcna_tx,MCNA Dental (Texas Medicaid and CHIP),medicaid_dental,,,,,,not_started,Developer docs at docshelp.mcna.net
+uhc_dental_tx,UnitedHealthcare Dental (Texas Medicaid and CHIP),medicaid_dental,,,tx_medicaid_chip_providers@uhc.com,1-800-527-1764,https://dentaltx.uhc.com,not_started,
+delta_tx,Delta Dental of Texas,commercial_dental,94276,,,,https://www1.deltadentalins.com,,Delta Dental DDIC payer ID
+uhc_dental,UnitedHealthcare Dental (commercial),commercial_dental,52133,,,,,,

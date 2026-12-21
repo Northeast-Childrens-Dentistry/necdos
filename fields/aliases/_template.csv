@@ -1,0 +1,7 @@
+form_field,source,transform,notes
+Patient Name,patient.first_name+patient.last_name,join_space,Example: one box for full name
+DOB,patient.date_of_birth,date_mm/dd/yyyy,
+Provider NPI,provider.individual_npi,,
+Group NPI,practice.group_npi,,
+Office Phone,location.phone,,
+Medicaid Patient,patient.is_medicaid,checkbox_yes,Checks the box when true

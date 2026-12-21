@@ -1,0 +1,6 @@
+location_code,location_name,street,city,state,zip,phone,fax,email,location_npi,tx_medicaid_tpi,place_of_service,status
+dt,Downtown,,San Antonio,TX,,(210) 223-3383,(210) 223-1055,DT@necdsa.com,,,11,active
+vil,Village Drive,,San Antonio,TX,,(210) 654-6882,(210) 654-0036,Village@necdsa.com,,,11,active
+dc,Dominion Crossing,,San Antonio,TX,,(210) 314-4545,(210) 314-4596,DC@necdsa.com,,,11,active
+sc,Schertz,,Schertz,TX,,(210) 659-8000,(210) 651-9235,Schertz@necdsa.com,,,11,active
+sx,Southcross,,San Antonio,TX,,(210) 999-5475,(210) 999-5387,SX@necdsa.com,,,11,active

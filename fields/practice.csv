@@ -1,0 +1,24 @@
+field,value,notes
+legal_name,,Exactly as registered with Texas Medicaid
+dba_name,Northeast Children's Dentistry,
+group_npi,,Type 2 (organization) NPI
+tax_id,,EIN; fill locally only
+tx_medicaid_tpi,,Texas Provider Identifier for the group
+year_established,1979,
+main_phone,,
+main_fax,,
+website,necdsa.com,
+mailing_street,,
+mailing_city,San Antonio,
+mailing_state,TX,
+mailing_zip,,
+billing_street,,If different from mailing
+billing_city,,
+billing_state,,
+billing_zip,,
+tech_contact_name,Kevin Coppola,
+tech_contact_email,drk@necdsa.com,
+tech_contact_phone,,
+business_contact_name,,
+business_contact_email,,
+business_contact_phone,,

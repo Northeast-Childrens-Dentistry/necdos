@@ -1,0 +1,2 @@
+provider_code,first_name,last_name,credentials,specialty,individual_npi,tx_dental_license,tx_license_expires,dea_number,dea_expires,tx_medicaid_tpi,caqh_id,primary_location,other_locations,hospital_privileges,status
+kcoppola,Kevin,Coppola,DDS,,,,,,,,,,,,active

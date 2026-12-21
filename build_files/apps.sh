@@ -48,6 +48,8 @@ for a in writer calc impress; do
     grep -q "applications:org.libreoffice.LibreOffice.$a.desktop" \
         /usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop/contents/layouts/org.kde.plasma.desktop-layout.js || fail "LibreOffice $a favorite"
 done
+grep -q 'com.usebottles.bottles.desktop' /etc/xdg/menus/applications-merged/necd-bottles.menu || fail "Bottles menu override"
+grep -q '"hideFS": "overlay"' /etc/xdg/fastfetch/config.jsonc || fail "fastfetch hides the overlay root"
 [[ -x /usr/lib/opt/google/chrome/google-chrome ]] || fail "chrome binary"
 [[ -s /etc/opt/chrome/policies/managed/necd.json ]] || fail "chrome managed policy"
 [[ -x /usr/libexec/necd/set-defaults ]] || fail "set-defaults script"

@@ -34,6 +34,7 @@ CORAL, BLUE, GREEN, YELLOW, PINK, BROWN = (
     "#F77273", "#A1C8E9", "#CBF19E", "#F6F542", "#FFD5ED", "#A76B49")
 
 DEFAULT = "NECD-Doodle-Cream-Color"   # desktop + first-boot ("Aurora" folder); Doodles come from the Figma export, not rendered here
+SAFE_SCALE, SAFE_TOP = 0.86, 0.037  # default art size and top margin, fractions of the image
 # Lock/login screens point at NECD-Logo-Multicolor in kscreenlockerrc / plasmalogin.
 
 WORDMARK = (98, 86, 213)        # x, y, width  (top-left stacked wordmark)
@@ -172,6 +173,37 @@ def jxl(png, out):
                     "-distance", "1", str(out)], check=True)
 
 
+def safe_area(im):
+    """Default art scaled into a cream margin: logos clear the bottom taskbar (~54 px) at
+    1366x768 and the sides when a first-boot screen crops to 16:10. Desktop uses fit mode."""
+    w, h = im.size
+    art = im.resize((round(w * SAFE_SCALE), round(h * SAFE_SCALE)), Image.LANCZOS)
+    out = Image.new("RGB", (w, h), CREAM)
+    out.paste(art, ((w - art.width) // 2, round(h * SAFE_TOP)))
+    return out
+
+
+def make_default():
+    """Aurora folder (name hard-coded upstream, desktop + first-boot default) + backgrounds,
+    from DEFAULT with safe_area applied. The DEFAULT folder itself stays the plain export."""
+    src = WALLS / DEFAULT / "contents/images"
+    aur = WALLS / "Aurora/contents/images"
+    aur.mkdir(parents=True, exist_ok=True)
+    big = safe_area(Image.open(src / "3840x2160.png").convert("RGB"))
+    small = big.resize((1920, 1080), Image.LANCZOS)
+    with tempfile.TemporaryDirectory() as tmp:
+        bigp, smallp = Path(tmp) / "big.png", aur / "1920x1080.png"
+        big.save(bigp)
+        small.save(smallp)
+        jxl(bigp, aur / "3840x2160.jxl")
+        for n in ("default.jxl", "default-dark.jxl"):
+            jxl(smallp, SHARE / "backgrounds" / n)
+    portrait = Image.new("RGB", (1440, 2960), CREAM)
+    portrait.paste(big.resize((1440, 810), Image.LANCZOS), (0, (2960 - 810) // 2))
+    portrait.save(aur / "1440x2960.png")
+    print("default:", DEFAULT)
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         jobs = [(n, s, False) for n, s in SCENES.items()]
@@ -194,19 +226,7 @@ def main():
             im.resize((1920, 1080), Image.LANCZOS).save(d / "1920x1080.png")
             print("rendered", name)
 
-        # Default wallpaper: Aurora folder (name hard-coded upstream) + backgrounds
-        src = WALLS / DEFAULT / "contents/images"
-        aur = WALLS / "Aurora/contents/images"
-        aur.mkdir(parents=True, exist_ok=True)
-        shutil.copy(src / "1920x1080.png", aur / "1920x1080.png")
-        jxl(src / "3840x2160.png", aur / "3840x2160.jxl")
-        land = Image.open(src / "3840x2160.png").resize((1440, 810), Image.LANCZOS)
-        portrait = Image.new("RGB", (1440, 2960), CREAM)
-        portrait.paste(land, (0, (2960 - 810) // 2))
-        portrait.save(aur / "1440x2960.png")
-        for n in ("default.jxl", "default-dark.jxl"):
-            jxl(src / "1920x1080.png", SHARE / "backgrounds" / n)
-        print("default:", DEFAULT)
+        make_default()
 
         # Contact sheet for review
         names = [n for n, _, _ in jobs]
@@ -223,4 +243,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    make_default() if sys.argv[1:] == ["--default"] else main()

@@ -156,7 +156,7 @@ done
 # No upstream or retired wallpapers: only Aurora/ (NECD art, name required by first boot) and NECD-*.
 leftover=$(ls /usr/share/wallpapers | grep -v -x -e Aurora -e 'NECD-.*' || true)
 [[ -z "$leftover" ]] || { echo "unexpected wallpapers: $leftover" >&2; exit 1; }
-grep -q NECD-Doodle-Cream-Color /usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop/contents/plasmoidsetupscripts/org.kde.plasma.folder.js
+grep -q "wallpapers/Aurora/" /usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop/contents/plasmoidsetupscripts/org.kde.plasma.folder.js
 grep -qx "Name=Files" /usr/share/applications/org.kde.dolphin.desktop
 K=/usr/share/kde-settings/kde-profile/default/xdg/kglobalshortcutsrc
 grep -qx 'Log Out=Ctrl+Shift+Esc,Ctrl+Shift+Esc,Show Logout Screen' "$K"

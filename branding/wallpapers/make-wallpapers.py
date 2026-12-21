@@ -34,7 +34,10 @@ CORAL, BLUE, GREEN, YELLOW, PINK, BROWN = (
     "#F77273", "#A1C8E9", "#CBF19E", "#F6F542", "#FFD5ED", "#A76B49")
 
 DEFAULT = "NECD-Doodle-Cream-Color"   # desktop + first-boot ("Aurora" folder); Doodles come from the Figma export, not rendered here
-SAFE_SCALE, SAFE_TOP = 0.86, 0.037  # default art size and top margin, fractions of the image
+SAFE_SCALE, SAFE_TOP = 0.86, 0.037  # desktop: art size and top margin, fractions of the image
+# First-boot landing (plasma-setup) crops to fill and then zooms 1.2x: art must fit the central
+# 0.75/1.2 of the width on a 4:3 screen, so it gets a smaller, centered copy.
+SETUP_SCALE = 0.6
 # Lock/login screens point at NECD-Logo-Multicolor in kscreenlockerrc / plasmalogin.
 
 WORDMARK = (98, 86, 213)        # x, y, width  (top-left stacked wordmark)
@@ -173,34 +176,51 @@ def jxl(png, out):
                     "-distance", "1", str(out)], check=True)
 
 
-def safe_area(im):
-    """Default art scaled into a cream margin: logos clear the bottom taskbar (~54 px) at
-    1366x768 and the sides when a first-boot screen crops to 16:10. Desktop uses fit mode."""
+def safe_area(im, scale, top=None):
+    """Art scaled into a cream margin (top=None: centered vertically)."""
     w, h = im.size
-    art = im.resize((round(w * SAFE_SCALE), round(h * SAFE_SCALE)), Image.LANCZOS)
+    art = im.resize((round(w * scale), round(h * scale)), Image.LANCZOS)
     out = Image.new("RGB", (w, h), CREAM)
-    out.paste(art, ((w - art.width) // 2, round(h * SAFE_TOP)))
+    y = (h - art.height) // 2 if top is None else round(h * top)
+    out.paste(art, ((w - art.width) // 2, y))
     return out
 
 
+def package(name, title):
+    d = WALLS / name / "contents/images"
+    d.mkdir(parents=True, exist_ok=True)
+    meta = WALLS / name / "metadata.json"
+    if not meta.exists():
+        meta.write_text(json.dumps({"KPlugin": {
+            "Authors": [{"Name": "Northeast Children's Dentistry"}],
+            "Id": name, "Name": title,
+            "License": "Proprietary, all rights reserved"}}, indent=2) + "\n")
+    return d
+
+
 def make_default():
-    """Aurora folder (name hard-coded upstream, desktop + first-boot default) + backgrounds,
-    from DEFAULT with safe_area applied. The DEFAULT folder itself stays the plain export."""
-    src = WALLS / DEFAULT / "contents/images"
-    aur = WALLS / "Aurora/contents/images"
-    aur.mkdir(parents=True, exist_ok=True)
-    big = safe_area(Image.open(src / "3840x2160.png").convert("RGB"))
-    small = big.resize((1920, 1080), Image.LANCZOS)
+    """From the DEFAULT Doodle export (left untouched):
+    - NECD-Desktop/: new users' desktop (fit mode), logos clear a 54 px taskbar at 1366x768.
+    - Aurora/: name hard-coded in Aurora's plasma-setup, first-boot screens only.
+    - backgrounds/default*.jxl: the desktop version."""
+    src = Image.open(WALLS / DEFAULT / "contents/images/3840x2160.png").convert("RGB")
     with tempfile.TemporaryDirectory() as tmp:
-        bigp, smallp = Path(tmp) / "big.png", aur / "1920x1080.png"
-        big.save(bigp)
-        small.save(smallp)
-        jxl(bigp, aur / "3840x2160.jxl")
-        for n in ("default.jxl", "default-dark.jxl"):
-            jxl(smallp, SHARE / "backgrounds" / n)
-    portrait = Image.new("RGB", (1440, 2960), CREAM)
-    portrait.paste(big.resize((1440, 810), Image.LANCZOS), (0, (2960 - 810) // 2))
-    portrait.save(aur / "1440x2960.png")
+        for name, title, big in (
+                ("NECD-Desktop", "NECD Desktop", safe_area(src, SAFE_SCALE, SAFE_TOP)),
+                ("Aurora", "NECD OS", safe_area(src, SETUP_SCALE))):
+            d = package(name, title)
+            bigp = Path(tmp) / f"{name}.png"
+            big.save(bigp)
+            big.resize((1920, 1080), Image.LANCZOS).save(d / "1920x1080.png")
+            if name == "Aurora":
+                jxl(bigp, d / "3840x2160.jxl")
+                portrait = Image.new("RGB", (1440, 2960), CREAM)
+                portrait.paste(big.resize((1440, 810), Image.LANCZOS), (0, (2960 - 810) // 2))
+                portrait.save(d / "1440x2960.png")
+            else:
+                big.save(d / "3840x2160.png")
+                for n in ("default.jxl", "default-dark.jxl"):
+                    jxl(d / "1920x1080.png", SHARE / "backgrounds" / n)
     print("default:", DEFAULT)
 
 

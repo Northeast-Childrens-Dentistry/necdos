@@ -21,5 +21,22 @@ for (let i = 0; i < allPanels.length; ++i) {
             ]);
             widget.reloadConfig();
         }
+
+        if (widget.type === "org.kde.plasma.kickoff") {
+            widget.currentConfigGroup = ["General"];
+
+            // App menu Favorites: practice apps and LibreOffice Writer, Calc and Impress.
+            widget.writeConfig("favorites", [
+                "preferred://browser",
+                "applications:necd-carestack.desktop",
+                "applications:org.libreoffice.LibreOffice.writer.desktop",
+                "applications:org.libreoffice.LibreOffice.calc.desktop",
+                "applications:org.libreoffice.LibreOffice.impress.desktop",
+                "preferred://filemanager",
+                "applications:org.kde.discover.desktop",
+                "applications:systemsettings.desktop"
+            ]);
+            widget.reloadConfig();
+        }
     }
 }

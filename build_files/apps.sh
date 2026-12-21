@@ -25,11 +25,15 @@ install -d /usr/lib/opt
 rm -rf /usr/lib/opt/google
 mv "$(realpath /opt)/google" /usr/lib/opt/google
 
-# Chrome's RPM ships com.google.Chrome.desktop, matching the app id its Wayland windows report; the taskbar pins it.
-# If a future RPM stops shipping it, recreate it from google-chrome.desktop (hidden from menus, which list google-chrome).
-if [[ ! -f /usr/share/applications/com.google.Chrome.desktop ]]; then
+# Chrome moves itself into systemd scope app-com.google.Chrome-<pid>.scope, and KWin names its windows after
+# that scope, so they belong to com.google.Chrome.desktop. The taskbar must pin that file, or Chrome opens under
+# a second icon. Chrome's RPM ships it as a NoDisplay copy of google-chrome.desktop; recreate it if a future one doesn't.
+chrome_desktop=/usr/share/applications/google-chrome.desktop
+chrome_portal_desktop=/usr/share/applications/com.google.Chrome.desktop
+if [[ ! -f "$chrome_portal_desktop" ]]; then
+    # NoDisplay must go in [Desktop Entry], not the last [Desktop Action] group.
     sed -e '/^NoDisplay=/d' -e '0,/^\[Desktop Entry\]$/s//[Desktop Entry]\nNoDisplay=true/' \
-        /usr/share/applications/google-chrome.desktop > /usr/share/applications/com.google.Chrome.desktop
+        "$chrome_desktop" > "$chrome_portal_desktop"
 fi
 
 # --- Default browser for new users (Aurora pattern: system-wide mimeapps.list) ---
@@ -101,12 +105,11 @@ done
 ! grep -rq necd-iris /usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop /usr/share/kde-settings || fail "necd-iris still referenced"
 grep -q 'applications:necd-carestack.desktop' /usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop/contents/layouts/org.kde.plasma.desktop-layout.js || fail "taskbar layout"
 grep -qx 'BrowserApplication=google-chrome.desktop' /etc/xdg/kdeglobals || fail "BrowserApplication"
-# On Wayland Chrome's windows report the app id com.google.Chrome, so the taskbar pins com.google.Chrome.desktop
-# (not google-chrome.desktop); otherwise launching Chrome adds a second icon instead of lighting up the pin.
-C=/usr/share/applications/com.google.Chrome.desktop
-grep -q '^Exec=/usr/bin/google-chrome' "$C" || fail "com.google.Chrome.desktop doesn't launch Chrome"
-grep -q '^Icon=.' "$C" || fail "com.google.Chrome.desktop has no Chrome icon"
-! grep -qx 'Hidden=true' "$C" || fail "com.google.Chrome.desktop is Hidden"
+# The desktop file the taskbar pins must be a launchable, menu-hidden copy of Chrome's ([Desktop Entry] group only).
+entry=$(sed -n '/^\[Desktop Entry\]$/,/^\[/{/^\[Desktop Action/q;p}' /usr/share/applications/com.google.Chrome.desktop)
+grep -q '^Exec=/usr/bin/google-chrome-stable' <<<"$entry" || fail "com.google.Chrome.desktop doesn't launch Chrome"
+grep -qx 'NoDisplay=true' <<<"$entry" || fail "com.google.Chrome.desktop isn't NoDisplay (Chrome would show twice in menus)"
+! grep -qx 'Hidden=true' <<<"$entry" || fail "com.google.Chrome.desktop is Hidden"
 L=/usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop/contents/layouts/org.kde.plasma.desktop-layout.js
 grep -q 'applications:com.google.Chrome.desktop' "$L" || fail "taskbar doesn't pin com.google.Chrome.desktop"
 ! grep -q 'applications:google-chrome.desktop' "$L" || fail "taskbar still pins google-chrome.desktop"

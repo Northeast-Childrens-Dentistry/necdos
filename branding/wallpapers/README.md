@@ -8,7 +8,7 @@
 python3 branding/wallpapers/make-wallpapers.py
 ```
 
-Needs Chrome or Chromium, `python-pillow` and `ffmpeg` with libjxl (Arch: `sudo pacman -S chromium python-pillow ffmpeg`).
+Needs Chrome or Chromium, `python-pillow`, `python-numpy`, `python-scipy` and `ffmpeg` with libjxl (Arch: `sudo pacman -S chromium python-pillow python-numpy python-scipy ffmpeg`).
 
 | Wallpaper | Art |
 |---|---|
@@ -26,6 +26,6 @@ Needs Chrome or Chromium, `python-pillow` and `ffmpeg` with libjxl (Arch: `sudo 
 
 Scenes marked `inverse=True` (the six with kids) also get a `NECD-<Name>-Inverse` wallpaper: the card colour fills the screen, the art sits on a cream card, and the wordmark and logo stay in place, each in its own cream box. Logo-Cream and Logo-Multicolor show the name as a one-line pill at lower right.
 
-Every desktop wallpaper is the art at 86% inside a margin of its own background colour, with one image per screen shape (16:9, 16:10, 4:3, 5:4), so no screen crops a logo and none sits under the taskbar. `--default` rebuilds only the Doodles, NECD-Desktop and Aurora. Logo-Multicolor stays full-bleed (lock and login screens have no taskbar).
+The Doodles (and NECD-Desktop) are full-bleed: the script lifts the NECD bubble up and left out of the taskbar and moves the drawings it lands on into the lower-right space it leaves (`doodle_corner()`); taller screens get the full width with the extra height in the background colour. Every other desktop wallpaper is the art at 86% inside a margin of its own background colour, with one image per screen shape (16:9, 16:10, 4:3, 5:4), so no screen crops a logo and none sits under the taskbar. `--default` rebuilds only the Doodles, NECD-Desktop and Aurora. Logo-Multicolor stays full-bleed (lock and login screens have no taskbar).
 
 Every wallpaper also uses `wordmark-black.svg` and/or `bubble-color.svg`; the pill on Logo-Multicolor is set in Macan Regular.

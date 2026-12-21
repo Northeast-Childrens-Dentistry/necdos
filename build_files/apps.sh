@@ -45,8 +45,8 @@ flatpak preinstall --help >/dev/null 2>&1 || fail "flatpak preinstall command"
 grep -q 'org.mozilla.thunderbird_esr' /usr/share/flatpak/preinstall.d/thunderbird.preinstall || fail "Thunderbird ESR preinstall"
 [[ -x /usr/share/ublue-os/user-setup.hooks.d/60-necd-claude-code.sh ]] || fail "Claude Code login hook"
 for a in writer calc impress; do
-    grep -q "applications:org.libreoffice.LibreOffice.$a.desktop" \
-        /usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop/contents/layouts/org.kde.plasma.desktop-layout.js || fail "LibreOffice $a favorite"
+    grep -q "org.libreoffice.LibreOffice.$a.desktop" /usr/share/kde-settings/kde-profile/default/xdg/kicker-extra-favoritesrc ||
+        fail "LibreOffice $a favorite"
 done
 grep -q 'com.usebottles.bottles.desktop' /etc/xdg/menus/applications-merged/necd-bottles.menu || fail "Bottles menu override"
 grep -q '"hideFS": "overlay"' /etc/xdg/fastfetch/config.jsonc || fail "fastfetch hides the overlay root"
@@ -94,6 +94,14 @@ done
 ! grep -rq necd-iris /usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop /usr/share/kde-settings || fail "necd-iris still referenced"
 grep -q 'applications:necd-carestack.desktop' /usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop/contents/layouts/org.kde.plasma.desktop-layout.js || fail "taskbar layout"
 grep -qx 'BrowserApplication=google-chrome.desktop' /etc/xdg/kdeglobals || fail "BrowserApplication"
+# Chrome's RPM also ships com.google.Chrome.desktop (hidden, for the desktop portal), and on Wayland its windows
+# report that app id, so the taskbar showed a second Chrome icon instead of lighting up the pinned one.
+# Map that id (and the X11 classes) to the launcher we pin.
+for k in com.google.Chrome Google-chrome google-chrome; do
+    kwriteconfig6 --file /etc/xdg/taskmanagerrulesrc --group Mapping --key "$k" google-chrome
+done
+[[ "$(kreadconfig6 --file /etc/xdg/taskmanagerrulesrc --group Mapping --key com.google.Chrome)" == google-chrome ]] ||
+    fail "taskbar mapping for Chrome's app id"
 
 # --- Software store: Discover instead of Aurora's Bazaar ---
 # Aurora removes plasma-discover; NECD OS wants the simpler store. Flatpak backend only: OS updates

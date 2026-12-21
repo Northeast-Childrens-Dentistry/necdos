@@ -1,3 +1,3 @@
 [General]
-Prepend=google-chrome.desktop;necd-carestack.desktop;org.libreoffice.LibreOffice.writer.desktop;systemsettings.desktop;org.kde.dolphin.desktop;org.kde.kate.desktop;org.kde.konsole.desktop;org.kde.discover.desktop
+Prepend=google-chrome.desktop;necd-carestack.desktop;org.libreoffice.LibreOffice.writer.desktop;org.libreoffice.LibreOffice.calc.desktop;org.libreoffice.LibreOffice.impress.desktop;systemsettings.desktop;org.kde.dolphin.desktop;org.kde.kate.desktop;org.kde.konsole.desktop;org.kde.discover.desktop
 IgnoreDefaults=true

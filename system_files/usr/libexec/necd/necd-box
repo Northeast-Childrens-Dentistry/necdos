@@ -1,0 +1,27 @@
+#!/usr/bin/bash
+# Entry point for `ujust necd-box`: connects this user to the NECD mini PC.
+# Fetches the newest installer from necd-box-client main, so changes don't wait for an OS update.
+# ponytail: trusts GitHub HTTPS + necd-box-client main (same trust as kevcops); add commit-signature checks if that changes.
+set -euo pipefail
+repo=https://github.com/Northeast-Childrens-Dentistry/necd-box-client.git
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+# The repo is private: authenticate with the gh login (env vars keep the token out of ps).
+if ! tok=$(gh auth token 2>/dev/null); then
+    echo "Sign in to GitHub first (run: gh auth login), then run: ujust necd-box"
+    exit 1
+fi
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$tok" | base64 -w0)"
+export GIT_CONFIG_VALUE_0
+# Never ask for a password: not in the terminal, and not in KDE's GUI prompt.
+export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false SSH_ASKPASS=/bin/false
+
+if ! git clone -q --depth 1 "$repo" "$tmp/client"; then
+    echo "Couldn't download the NECD box tools. Check your internet connection and GitHub access."
+    exit 1
+fi
+bash -n "$tmp/client/install/necdos.sh"
+echo "necd-box-client revision: $(git -C "$tmp/client" rev-parse --short HEAD)"
+bash "$tmp/client/install/necdos.sh"

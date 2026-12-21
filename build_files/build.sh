@@ -102,6 +102,9 @@ chmod 0644 /usr/share/necdos/release.json
 # Papirus icons: plasma-themer (run by `ujust kevcops`) only reads them from /usr/share/icons.
 dnf5 install -y --setopt=install_weak_deps=False papirus-icon-theme
 
+# GitHub CLI: `ujust necd-box` and `ujust kevcops` sign in with `gh auth login` to fetch from private NECD repos.
+dnf5 install -y --setopt=install_weak_deps=False gh
+
 # Boot splash: Aurora's bgrt theme shows spinner/watermark.png at the bottom; system_files replaced it with
 # the NECD wordmark. Plymouth runs from the initramfs, so rebuild it (last, after every dnf install) the way
 # Aurora does; /usr/lib/dracut/dracut.conf.d already sets hostonly=no and the ostree/bootc modules.
@@ -192,6 +195,12 @@ test -s /usr/share/necdos/kevcops/layout.js
 test -s /usr/share/necdos/kevcops/assets/aurorae/Orchis-dark/metadata.desktop
 ujust --summary | tr ' ' '\n' | grep -qx kevcops
 ujust --summary | tr ' ' '\n' | grep -qx removekevcops
+# ujust necd-box (connects to the NECD mini PC); its installer expects these in the image.
+test -x /usr/libexec/necd/necd-box
+ujust --summary | tr ' ' '\n' | grep -qx necd-box
+command -v tailscale >/dev/null || { echo "tailscale missing (needed by ujust necd-box)" >&2; exit 1; }
+command -v ssh >/dev/null || { echo "ssh missing (needed by ujust necd-box)" >&2; exit 1; }
+command -v gh >/dev/null || { echo "gh missing (needed by ujust necd-box)" >&2; exit 1; }
 # Layered RPMs must not leave the desktop with unresolved symbols (a mixed KF6 set gave a black login screen).
 broken=$(for f in /usr/libexec/plasma-login-greeter /usr/bin/plasmashell /usr/bin/kwin_wayland /usr/lib64/libKF6*.so.6; do
   ldd -r "$f" 2>&1 | grep -q 'undefined symbol' && echo "$f"; done || true)

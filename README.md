@@ -77,19 +77,30 @@ hostnamectl                                  # confirm "Static hostname"
 
 `ujust powerwash` asks for this name, so set it first. Reboot or log out and in to see it everywhere.
 
-## Make an installer ISO and test it in a VM
+## Get the installer ISO and test it in a VM
 
-The repository is private, so GitHub can't hand out the multi-GB ISO. Build it on your own PC. The ISO always installs the current `stable` image, and the installed PC then follows `stable` updates.
+The ISO always installs the current `stable` image, and the installed PC then follows `stable` updates. Download one that GitHub built, or build it yourself.
 
-### 1. What you need
+### Download it
+
+1. Sign in to GitHub (any account works). GitHub only lets signed-in users download build files.
+2. Open [Build disk images → successful runs](https://github.com/Northeast-Childrens-Dentistry/necdos/actions/workflows/build-disk.yml?query=branch%3Amain+is%3Asuccess) and click the newest run.
+3. Under **Artifacts**, click **necd-anaconda-iso** (about 5.5 GB). Files are kept for 90 days.
+4. Unzip it and check it: `sha256sum -c install.iso.sha256` should print `install.iso: OK`.
+
+Kevin starts a new build after each release that passes its VM test (**Actions → Build disk images → Run workflow**, platform `amd64`). Then skip to [Test it in a VM](#test-it-in-a-vm).
+
+### Or build it yourself
+
+#### 1. What you need
 
 - A Linux PC (Fedora, Aurora or NECD OS), x86_64, with `sudo`, internet and about 30 GB free.
-- A GitHub account with access to the Northeast-Childrens-Dentistry organization. Ask Kevin to add you.
+- A GitHub account with access to the Northeast-Childrens-Dentistry organization. The repository is public, but the OS image it builds from is private. Ask Kevin to add you.
 - The tools `git`, `just`, `podman` and `gh`:
   - Fedora: `sudo dnf install git just podman gh`
   - NECD OS or Aurora: `git`, `just` and `podman` are already there; install `gh` with `brew install gh`.
 
-### 2. Sign in to GitHub (once)
+#### 2. Sign in to GitHub (once)
 
 ```bash
 gh auth login                      # GitHub.com, HTTPS, log in with a browser
@@ -97,7 +108,7 @@ gh auth refresh -s read:packages   # needed to download the private image
 gh repo clone Northeast-Childrens-Dentistry/necdos
 ```
 
-### 3. Build the ISO
+#### 3. Build the ISO
 
 ```bash
 cd necdos && git pull
@@ -106,7 +117,7 @@ just iso-stable
 
 Type your `sudo` password when asked at the start. After that, you can walk away. The build takes 30–40 minutes. The ISO lands in `output/bootiso/install.iso` (about 5.5 GB).
 
-### 4. Test it in a VM
+### Test it in a VM
 
 Any VM app that boots with **UEFI** works. On Fedora: `sudo dnf install @virtualization`, then open **Virtual Machine Manager**. Create a VM from `install.iso` with:
 

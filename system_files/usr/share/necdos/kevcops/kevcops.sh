@@ -13,7 +13,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 # ---------------------------------------------------------------- manifest
 FLATPAKS=(
   # everyday
-  com.vscodium.codium org.mozilla.Thunderbird md.obsidian.Obsidian com.spotify.Client dev.vencord.Vesktop
+  com.vscodium.codium md.obsidian.Obsidian com.spotify.Client dev.vencord.Vesktop
   org.localsend.localsend_app net.meshlab.MeshLab com.github.IsmaelMartinez.teams_for_linux
   # creative
   com.obsproject.Studio
@@ -237,10 +237,6 @@ REPO
     rm -rf "$tmp/oneapi.sh" "$tmp/oneapi"
   fi
 
-  say "Claude Code (official installer)"
-  if command -v claude >/dev/null && ! owns claude -; then echo "  already installed; not managed"
-  else curl -fsSL https://claude.ai/install.sh | bash && own claude - || warn "Claude Code failed"; fi
-
   say "Pods (AirPods widget, official installer)"
   if [[ -d $DATA/pods ]] && ! owns pods -; then echo "  already installed; not managed"
   else curl -fsSL https://github.com/superultrainc/pods/releases/latest/download/install.sh | sh && own pods - || warn "Pods failed"; fi
@@ -313,7 +309,7 @@ JSON
   local d
   d=$(ls /usr/share/applications/*[Aa]lacritty*.desktop 2>/dev/null | head -n1) && pins+=("applications:$(basename "$d")")
   pins+=(applications:io.github.c9dev.PenguinMail.desktop)
-  pins+=(applications:org.mozilla.Thunderbird.desktop applications:systemsettings.desktop
+  pins+=(applications:org.mozilla.thunderbird_esr.desktop applications:systemsettings.desktop
          applications:necd-carestack.desktop applications:com.vscodium.codium.desktop)
   pins+=(applications:wasistlos.desktop)
   pins+=(applications:com.github.IsmaelMartinez.teams_for_linux.desktop)
@@ -333,9 +329,20 @@ reconcile() {
   local kind id
   while read -r kind id; do
     case $kind in
-      flatpak) inlist "$id" "${FLATPAKS[@]}" $(bundle_ids) || { say "No longer listed: $id"; undo flatpak "$id"; } ;;
-      brew)    inlist "$id" "${BREWS[@]}"    || { say "No longer listed: $id"; undo brew "$id"; } ;;
-      rpm)     inlist "$id" "${REPO_RPMS[@]}" nordvpn nordvpn-gui "${URL_RPMS[@]%%|*}" || { say "No longer listed: $id"; undo rpm "$id"; } ;;
+      flatpak)
+        inlist "$id" "${FLATPAKS[@]}" $(bundle_ids) && continue
+        if [[ $id == org.mozilla.Thunderbird ]]; then
+          # Now preinstalled for everyone (as org.mozilla.thunderbird_esr, which Flathub rebased it to). Drop
+          # this user copy once the shared one is there; mail and settings in ~/.var/app are shared by both.
+          flatpak info --system org.mozilla.thunderbird_esr >/dev/null 2>&1 || continue
+          say "Thunderbird is now preinstalled: removing your own copy"
+          flatpak uninstall --user -y --noninteractive org.mozilla.thunderbird_esr 2>/dev/null || true
+          flatpak uninstall --user -y --noninteractive "$id" 2>/dev/null || true
+        else say "No longer listed: $id"; undo flatpak "$id"; fi
+        disown_ flatpak "$id" ;;
+      brew)    inlist "$id" "${BREWS[@]}"    || { say "No longer listed: $id"; undo brew "$id"; disown_ brew "$id"; } ;;
+      rpm)     inlist "$id" "${REPO_RPMS[@]}" nordvpn nordvpn-gui "${URL_RPMS[@]%%|*}" || { say "No longer listed: $id"; undo rpm "$id"; disown_ rpm "$id"; } ;;
+      claude)  disown_ claude - ;;   # now installed for every user at login (user-setup hook), so keep it
     esac
   done < <(cat "$LEDGER")
   flush_rpms

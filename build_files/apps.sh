@@ -1,6 +1,7 @@
 #!/bin/bash
 # Shared apps: Google Chrome RPM (+ default browser) and build-time checks.
-# Flatpaks (Krita, Zoom, Brave, Firefox, LibreOffice, Bottles) ship as system_files preinstall.d entries.
+# Flatpaks (Krita, Zoom, Brave, Firefox, LibreOffice, Bottles, Thunderbird, Media Writer) ship as system_files
+# preinstall.d entries; Claude Code is installed per user at login (user-setup hook).
 set -euo pipefail
 
 # --- Google Chrome (repo enabled only for this install) ---
@@ -36,11 +37,13 @@ sed -i -E 's#^(x-scheme-handler/https?)=.*#\1=google-chrome.desktop#; s#^(text/h
 
 # --- Build-time checks ---
 fail() { echo "apps.sh check failed: $*" >&2; exit 1; }
-for f in krita zoom brave firefox libreoffice bottles; do
+for f in krita zoom brave firefox libreoffice bottles thunderbird mediawriter; do
     grep -q '^\[Flatpak Preinstall ' "/usr/share/flatpak/preinstall.d/$f.preinstall" || fail "$f.preinstall"
 done
 # The installer's kickstart (disk_config/iso-kde.toml) runs `flatpak preinstall` so these are there before first start.
 flatpak preinstall --help >/dev/null 2>&1 || fail "flatpak preinstall command"
+grep -q 'org.mozilla.thunderbird_esr' /usr/share/flatpak/preinstall.d/thunderbird.preinstall || fail "Thunderbird ESR preinstall"
+[[ -x /usr/share/ublue-os/user-setup.hooks.d/60-necd-claude-code.sh ]] || fail "Claude Code login hook"
 for a in writer calc impress; do
     grep -q "applications:org.libreoffice.LibreOffice.$a.desktop" \
         /usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop/contents/layouts/org.kde.plasma.desktop-layout.js || fail "LibreOffice $a favorite"

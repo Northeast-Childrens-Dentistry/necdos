@@ -4,7 +4,8 @@ lang en_US.UTF-8
 keyboard --vckeymap=us --xlayouts='us'
 %post
 bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry ghcr.io/northeast-childrens-dentistry/necdos:stable
-# Shared Flatpaks (Firefox, Brave, Zoom, LibreOffice, Krita, Bottles: /usr/share/flatpak/preinstall.d) are
+# Shared Flatpaks (Firefox, Brave, Zoom, LibreOffice, Krita, Bottles, Thunderbird, Media Writer:
+# /usr/share/flatpak/preinstall.d) are
 # installed now, so they are on the PC before its first start. If this fails (no network), the
 # flatpak-preinstall service installs them in the background after the first boot instead.
 flatpak preinstall -y --noninteractive || flatpak preinstall -y --noninteractive || echo "Flatpaks deferred to first boot"

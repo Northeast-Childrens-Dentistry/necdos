@@ -124,8 +124,6 @@ build $target_image=image_name $tag=default_tag:
     LABELS+=("--label" "org.opencontainers.image.vendor={{ repo_organization }}")
 
     # This actually builds the image!
-    # Read-only registry login baked into the image so PCs can pull the private image (CI only).
-    if [[ -n "${REGISTRY_AUTH:-}" ]]; then BUILD_ARGS+=("--secret" "id=registry_auth,env=REGISTRY_AUTH"); fi
     PODMAN_BUILD_ARGS=("${BUILD_ARGS[@]}" "${LABELS[@]}" --pull=newer --tag "${target_image}:${tag}" --file Containerfile)
 
     podman build "${PODMAN_BUILD_ARGS[@]}" .
@@ -301,7 +299,6 @@ iso-stable:
     #!/usr/bin/env bash
     set -euo pipefail
     img=ghcr.io/northeast-childrens-dentistry/necdos:stable
-    gh auth token | sudo podman login ghcr.io -u "$(gh api user -q .login)" --password-stdin
     sudo podman pull "$img"
     # bootc-image-builder picks installer repos by os-release ID and ignores ID_LIKE=fedora, so it
     # can't build an ISO for ID=aurora (osbuild/image-builder#2866). The ISO's copy says ID=fedora;

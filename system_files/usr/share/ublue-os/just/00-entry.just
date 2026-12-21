@@ -91,6 +91,11 @@ removekevcops:
     #!/usr/bin/bash
     exec /usr/libexec/necd/kevcops remove
 
+# Connect this computer to the NECD mini PC: Tailscale, SSH login and the necd command (fetches the newest tools)
+necd-box:
+    #!/usr/bin/bash
+    exec /usr/libexec/necd/necd-box
+
 [private]
 aurora-cli:
     #!/usr/bin/bash

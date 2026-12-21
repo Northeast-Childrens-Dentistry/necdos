@@ -1,0 +1,3 @@
+[Flatpak Preinstall org.mozilla.thunderbird_esr]
+Branch=stable
+IsRuntime=false

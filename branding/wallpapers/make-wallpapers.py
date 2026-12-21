@@ -38,7 +38,7 @@ SAFE_SCALE, SAFE_TOP = 0.86, 0.037  # desktop: art size and top margin, fraction
 # First-boot landing (plasma-setup) crops to fill and then zooms 1.2x: art must fit the central
 # 0.75/1.2 of the width on a 4:3 screen, so it gets a smaller, centered copy.
 SETUP_SCALE = 0.6
-# Lock/login screens point at NECD-Logo-Multicolor in kscreenlockerrc / plasmalogin.
+LOCK = "NECD-Logo-Multicolor"  # lock/login screens (kscreenlockerrc, plasmalogin); gets tall_variants
 
 WORDMARK = (98, 86, 213)        # x, y, width  (top-left stacked wordmark)
 LOGO = (96, 886, 340)           # x, y, width  (bottom-left bubble logo)
@@ -198,6 +198,23 @@ def package(name, title):
     return d
 
 
+def tall_variants(name):
+    """16:10, 4:3 and 5:4 copies of a vertical-stripe wallpaper, made by repeating its plain
+    top and bottom stripe rows. Plasma picks the image whose aspect matches the screen, so
+    the lock/login art is never cropped or letterboxed."""
+    d = WALLS / name / "contents/images"
+    src = Image.open(d / "3840x2160.png").convert("RGB")
+    w, h = src.size
+    for H in (2400, 2880, 3072):
+        pad = (H - h) // 2
+        out = Image.new("RGB", (w, H))
+        out.paste(src, (0, pad))
+        out.paste(src.crop((0, 0, w, 1)).resize((w, pad)), (0, 0))
+        out.paste(src.crop((0, h - 1, w, h)).resize((w, H - h - pad)), (0, pad + h))
+        out.save(d / f"{w}x{H}.png")
+        out.resize((w // 2, H // 2), Image.LANCZOS).save(d / f"{w // 2}x{H // 2}.png")
+
+
 def make_default():
     """From the DEFAULT Doodle export (left untouched):
     - NECD-Desktop/: new users' desktop (fit mode), logos clear a 54 px taskbar at 1366x768.
@@ -221,6 +238,7 @@ def make_default():
                 big.save(d / "3840x2160.png")
                 for n in ("default.jxl", "default-dark.jxl"):
                     jxl(d / "1920x1080.png", SHARE / "backgrounds" / n)
+    tall_variants(LOCK)
     print("default:", DEFAULT)
 
 

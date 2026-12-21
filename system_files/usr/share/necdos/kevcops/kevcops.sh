@@ -302,10 +302,10 @@ JSON
   kw kwinrc Effect-slidingpopups SlideInTime 460; kw kwinrc Effect-slidingpopups SlideOutTime 360
   kw kdeglobals General font "Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
   kw kdeglobals General fixed "JetBrains Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
-  qdbus org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+  qdbus-qt6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
 
   say "KDE: dock and top bar"
-  local pins=(applications:org.kde.dolphin.desktop preferred://browser)
+  local pins=(applications:org.kde.dolphin.desktop applications:com.google.Chrome.desktop)
   local d
   d=$(ls /usr/share/applications/*[Aa]lacritty*.desktop 2>/dev/null | head -n1) && pins+=("applications:$(basename "$d")")
   pins+=(applications:io.github.c9dev.PenguinMail.desktop)
@@ -314,7 +314,7 @@ JSON
   pins+=(applications:wasistlos.desktop)
   pins+=(applications:com.github.IsmaelMartinez.teams_for_linux.desktop)
   local IFS=,
-  if qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
+  if qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
        "$(sed "s|@LAUNCHERS@|${pins[*]}|" "$here/layout.js")" >/dev/null; then :
   else warn "couldn't reach Plasma; run 'ujust kevcops' from your desktop session for the dock and top bar"; fi
   unset IFS
@@ -357,7 +357,7 @@ remove() {
   flush_rpms
   rm -rf "$STATE" "$DATA/kevcops"
   systemctl --user restart plasma-plasmashell.service 2>/dev/null || true
-  qdbus org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+  qdbus-qt6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
   say "Done. Your files, app data and logins were kept."
 }
 

@@ -14,11 +14,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 FLATPAKS=(
   # everyday
   com.vscodium.codium org.mozilla.Thunderbird md.obsidian.Obsidian com.spotify.Client dev.vencord.Vesktop
-  org.localsend.localsend_app com.dropbox.Client com.protonvpn.www org.chromium.Chromium
-  org.qbittorrent.qBittorrent org.kde.konversation org.raspberrypi.rpi-imager org.fedoraproject.MediaWriter
-  net.meshlab.MeshLab com.github.IsmaelMartinez.teams_for_linux
-  # creative / 3D
-  org.blender.Blender org.freecad.FreeCAD org.inkscape.Inkscape org.gnome.meld com.obsproject.Studio
+  org.localsend.localsend_app net.meshlab.MeshLab com.github.IsmaelMartinez.teams_for_linux
+  # creative
+  com.obsproject.Studio
 )
 BREWS=(
   # CLI

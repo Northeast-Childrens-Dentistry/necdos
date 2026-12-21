@@ -39,6 +39,12 @@ fail() { echo "apps.sh check failed: $*" >&2; exit 1; }
 for f in krita zoom brave firefox libreoffice bottles; do
     grep -q '^\[Flatpak Preinstall ' "/usr/share/flatpak/preinstall.d/$f.preinstall" || fail "$f.preinstall"
 done
+# The installer's kickstart (disk_config/iso-kde.toml) runs `flatpak preinstall` so these are there before first start.
+flatpak preinstall --help >/dev/null 2>&1 || fail "flatpak preinstall command"
+for a in writer calc impress; do
+    grep -q "applications:org.libreoffice.LibreOffice.$a.desktop" \
+        /usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop/contents/layouts/org.kde.plasma.desktop-layout.js || fail "LibreOffice $a favorite"
+done
 [[ -x /usr/lib/opt/google/chrome/google-chrome ]] || fail "chrome binary"
 [[ -s /etc/opt/chrome/policies/managed/necd.json ]] || fail "chrome managed policy"
 [[ -x /usr/libexec/necd/set-defaults ]] || fail "set-defaults script"
@@ -119,11 +125,12 @@ dnf5 versionlock add $(rpm -qa --qf '%{NAME}\n' | sort -u) >/dev/null
 # KDE Frameworks the apps add (e.g. kmime, threadweaver) must match the installed Frameworks version too.
 KFV=$(rpm -q --qf '%{VERSION}' kf6-kcoreaddons)
 dnf5 versionlock add "kf6-*-$KFV-*" >/dev/null
-dnf5 install -y --setopt=install_weak_deps=False --setopt=best=False okular gwenview kcalc haruna skanpage kclock kweather kontact qrca
+dnf5 install -y --setopt=install_weak_deps=False --setopt=best=False okular gwenview kcalc haruna skanpage kclock kweather kontact
 dnf5 versionlock clear
 [[ -e /tmp/versionlock.toml ]] && mv /tmp/versionlock.toml $VL   # keep any locks the base had
+if rpm -q qrca >/dev/null 2>&1; then fail "Qrca still installed"; fi
 rpm -q plasma-setup | grep -q '\.aurora' || fail "plasma-setup is not Aurora's build: $(rpm -q plasma-setup)"
 for d in okularApplication_pdf org.kde.okular org.kde.gwenview org.kde.kcalc org.kde.haruna org.kde.skanpage \
-         org.kde.kclock org.kde.kweather org.kde.kontact org.kde.qrca; do
+         org.kde.kclock org.kde.kweather org.kde.kontact; do
     [[ -f /usr/share/applications/$d.desktop ]] || fail "$d desktop file"
 done

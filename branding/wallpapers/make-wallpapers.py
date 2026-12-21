@@ -33,12 +33,16 @@ INK = "#1B1D1E"
 CORAL, BLUE, GREEN, YELLOW, PINK, BROWN = (
     "#F77273", "#A1C8E9", "#CBF19E", "#F6F542", "#FFD5ED", "#A76B49")
 
-DEFAULT = "NECD-Doodle-Cream-Color"   # desktop + first-boot ("Aurora" folder); Doodles come from the Figma export, not rendered here
-SAFE_SCALE, SAFE_TOP = 0.86, 0.037  # desktop: art size and top margin, fractions of the image
+DOODLES = SRC / "doodles"  # untouched Figma Doodle exports (3840x2160), not rendered here
+DEFAULT = "NECD-Doodle-Cream-Color"   # desktop + first-boot ("Aurora" folder)
+# Every desktop wallpaper: art at SAFE_SCALE of the width, centred in the screen above a taskbar
+# of TASKBAR x height (54 px at 1366x768), so no logo is cropped or hidden on any screen shape.
+SAFE_SCALE, TASKBAR = 0.86, 0.07
+ASPECTS = (2160, 2400, 2880, 3072)  # heights at 3840 wide: 16:9, 16:10, 4:3, 5:4
 # First-boot landing (plasma-setup) crops to fill and then zooms 1.2x: art must fit the central
 # 0.75/1.2 of the width on a 4:3 screen, so it gets a smaller, centered copy.
 SETUP_SCALE = 0.6
-LOCK = "NECD-Logo-Multicolor"  # lock/login screens (kscreenlockerrc, plasmalogin); gets tall_variants
+LOCK = "NECD-Logo-Multicolor"  # lock/login screens (kscreenlockerrc, plasmalogin); gets tall_variants, no margin
 
 WORDMARK = (98, 86, 213)        # x, y, width  (top-left stacked wordmark)
 LOGO = (96, 886, 340)           # x, y, width  (bottom-left bubble logo)
@@ -176,13 +180,12 @@ def jxl(png, out):
                     "-distance", "1", str(out)], check=True)
 
 
-def safe_area(im, scale, top=None):
-    """Art scaled into a cream margin (top=None: centered vertically)."""
+def safe_area(im, scale):
+    """Art scaled into a cream margin, centred."""
     w, h = im.size
     art = im.resize((round(w * scale), round(h * scale)), Image.LANCZOS)
     out = Image.new("RGB", (w, h), CREAM)
-    y = (h - art.height) // 2 if top is None else round(h * top)
-    out.paste(art, ((w - art.width) // 2, y))
+    out.paste(art, ((w - art.width) // 2, (h - art.height) // 2))
     return out
 
 
@@ -195,6 +198,29 @@ def package(name, title):
             "Authors": [{"Name": "Northeast Children's Dentistry"}],
             "Id": name, "Name": title,
             "License": "Proprietary, all rights reserved"}}, indent=2) + "\n")
+    return d
+
+
+def desktop_package(name, im, title=None):
+    """im (3840x2160) inside a margin of its own corner colour, one image per screen shape;
+    Plasma picks the closest aspect. 16:9 as PNG at two sizes, the rest as JPEG XL."""
+    d = package(name, title or name.replace("NECD-", "NECD ").replace("-", " "))
+    for f in d.glob("*"):
+        f.unlink()
+    w = im.width
+    art = im.resize((round(w * SAFE_SCALE), round(im.height * SAFE_SCALE)), Image.LANCZOS)
+    bg = im.getpixel((8, 8))
+    with tempfile.TemporaryDirectory() as tmp:
+        for h in ASPECTS:
+            out = Image.new("RGB", (w, h), bg)
+            out.paste(art, ((w - art.width) // 2, round((h * (1 - TASKBAR) - art.height) / 2)))
+            if h == 2160:
+                out.save(d / "3840x2160.png")
+                out.resize((1920, 1080), Image.LANCZOS).save(d / "1920x1080.png")
+            else:
+                png = Path(tmp) / "v.png"
+                out.save(png)
+                jxl(png, d / f"{w}x{h}.jxl")
     return d
 
 
@@ -216,28 +242,26 @@ def tall_variants(name):
 
 
 def make_default():
-    """From the DEFAULT Doodle export (left untouched):
-    - NECD-Desktop/: new users' desktop (fit mode), logos clear a 54 px taskbar at 1366x768.
+    """The Doodles (from DOODLES) as desktop wallpapers, plus from the DEFAULT one:
+    - NECD-Desktop/: new users' desktop (plasmoidsetupscripts), same as the DEFAULT Doodle.
     - Aurora/: name hard-coded in Aurora's plasma-setup, first-boot screens only.
     - backgrounds/default*.jxl: the desktop version."""
-    src = Image.open(WALLS / DEFAULT / "contents/images/3840x2160.png").convert("RGB")
+    for p in sorted(DOODLES.glob("*.png")):
+        desktop_package(p.stem, Image.open(p).convert("RGB"))
+    src = Image.open(DOODLES / f"{DEFAULT}.png").convert("RGB")
+    d = desktop_package("NECD-Desktop", src, "NECD Desktop")
+    for n in ("default.jxl", "default-dark.jxl"):
+        jxl(d / "1920x1080.png", SHARE / "backgrounds" / n)
     with tempfile.TemporaryDirectory() as tmp:
-        for name, title, big in (
-                ("NECD-Desktop", "NECD Desktop", safe_area(src, SAFE_SCALE, SAFE_TOP)),
-                ("Aurora", "NECD OS", safe_area(src, SETUP_SCALE))):
-            d = package(name, title)
-            bigp = Path(tmp) / f"{name}.png"
-            big.save(bigp)
-            big.resize((1920, 1080), Image.LANCZOS).save(d / "1920x1080.png")
-            if name == "Aurora":
-                jxl(bigp, d / "3840x2160.jxl")
-                portrait = Image.new("RGB", (1440, 2960), CREAM)
-                portrait.paste(big.resize((1440, 810), Image.LANCZOS), (0, (2960 - 810) // 2))
-                portrait.save(d / "1440x2960.png")
-            else:
-                big.save(d / "3840x2160.png")
-                for n in ("default.jxl", "default-dark.jxl"):
-                    jxl(d / "1920x1080.png", SHARE / "backgrounds" / n)
+        big = safe_area(src, SETUP_SCALE)
+        d = package("Aurora", "NECD OS")
+        bigp = Path(tmp) / "aurora.png"
+        big.save(bigp)
+        big.resize((1920, 1080), Image.LANCZOS).save(d / "1920x1080.png")
+        jxl(bigp, d / "3840x2160.jxl")
+        portrait = Image.new("RGB", (1440, 2960), CREAM)
+        portrait.paste(big.resize((1440, 810), Image.LANCZOS), (0, (2960 - 810) // 2))
+        portrait.save(d / "1440x2960.png")
     tall_variants(LOCK)
     print("default:", DEFAULT)
 
@@ -247,21 +271,16 @@ def main():
         jobs = [(n, s, False) for n, s in SCENES.items()]
         jobs += [(n + "-Inverse", s, True) for n, s in SCENES.items() if s.get("inverse")]
         for name, s, inv in jobs:
-            d = WALLS / name / "contents/images"
-            d.mkdir(parents=True, exist_ok=True)
-            meta = WALLS / name / "metadata.json"
-            if not meta.exists():
-                pretty = name.replace("NECD-", "NECD ").replace("-", " ")
-                meta.write_text(json.dumps({"KPlugin": {
-                    "Authors": [{"Name": "Northeast Children's Dentistry"}],
-                    "Id": name, "Name": pretty,
-                    "License": "Proprietary, all rights reserved"}}, indent=2) + "\n")
-            big = d / "3840x2160.png"
+            big = Path(tmp) / "scene.png"
             render(scene_html(s, inverse=inv), big, tmp)
             im = Image.open(big).convert("RGB")
             assert im.size == (3840, 2160), im.size
-            im.save(big)
-            im.resize((1920, 1080), Image.LANCZOS).save(d / "1920x1080.png")
+            if name == LOCK:
+                d = package(name, name.replace("NECD-", "NECD ").replace("-", " "))
+                im.save(d / "3840x2160.png")
+                im.resize((1920, 1080), Image.LANCZOS).save(d / "1920x1080.png")
+            else:
+                desktop_package(name, im)
             print("rendered", name)
 
         make_default()

@@ -6,6 +6,15 @@
 
   "rebaseWhen": "never",
 
+  // `# renovate:` comments in build_files/build.sh (the necd-wallpapers release tag).
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^build_files/build\\.sh$/"],
+      "matchStrings": ["# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\w+=(?<currentValue>\\S+)"],
+    },
+  ],
+
   "packageRules": [
     {
       "automerge": true,
@@ -18,6 +27,11 @@
       "matchPackageNames": ["ghcr.io/ublue-os/aurora"],
       "matchUpdateTypes": ["digest"],
       "minimumReleaseAge": "5 days",
+      "automerge": true,
+    },
+    // Our own wallpaper releases: merge once the PR build passes.
+    {
+      "matchPackageNames": ["Northeast-Childrens-Dentistry/necd-wallpapers"],
       "automerge": true,
     },
     {

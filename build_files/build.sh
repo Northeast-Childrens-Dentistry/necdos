@@ -5,13 +5,19 @@ set -euo pipefail
 # Add only NECD identity in this foundation; preserve Aurora packages/services.
 
 # Drop Aurora's wallpaper packs so NECD's replace them (the "Aurora" folder name is
-# hard-coded by the first-boot setup screen, so system_files ships NECD art under it).
+# hard-coded by the first-boot setup screen, so NECD art ships under it).
 # Clear the whole folder (upstream adds new packs over time); only NECD art ships.
 rm -rf /usr/share/wallpapers/* /usr/share/backgrounds/aurora
 # default.jxl/default-dark.jxl are upstream symlinks into that folder; cp will not write through a dangling link.
 rm -f /usr/share/backgrounds/default.jxl /usr/share/backgrounds/default-dark.jxl
 
 cp -avf /ctx/system_files/. /
+# Wallpapers (and backgrounds/default*.jxl) come from their own repo, which Windows PCs also use.
+# Renovate bumps the tag when a new release of that repo is published.
+# renovate: datasource=github-tags depName=Northeast-Childrens-Dentistry/necd-wallpapers
+NECD_WALLPAPERS=v1.0.0
+curl -fsSL --retry 3 "https://github.com/Northeast-Childrens-Dentistry/necd-wallpapers/archive/refs/tags/${NECD_WALLPAPERS}.tar.gz" |
+  tar -xz -C /usr/share --strip-components=2 --wildcards '*/share/'
 bash /ctx/apps.sh
 # Packages installed above (e.g. KDE apps on Fedora 45) bring stock wallpapers back; keep only NECD art.
 find /usr/share/wallpapers -mindepth 1 -maxdepth 1 ! -name Aurora ! -name 'NECD-*' -exec rm -rf {} +

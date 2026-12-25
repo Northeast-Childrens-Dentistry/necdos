@@ -6,9 +6,13 @@ keyboard --vckeymap=us --xlayouts='us'
 bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry ghcr.io/northeast-childrens-dentistry/necdos:stable
 # Shared Flatpaks (Firefox, Brave, Zoom, LibreOffice, Krita, Bottles, Thunderbird, Media Writer:
 # /usr/share/flatpak/preinstall.d) are
-# installed now, so they are on the PC before its first start. If this fails (no network), the
-# flatpak-preinstall service installs them in the background after the first boot instead.
-flatpak preinstall -y --noninteractive || flatpak preinstall -y --noninteractive || echo "Flatpaks deferred to first boot"
+# installed now, so they are on the PC before its first start. One app at a time: `flatpak preinstall`
+# stops at the first failure, and Zoom always fails here (its extra-data unpack runs in bwrap, which
+# can't make a user namespace inside a chroot). Anything not installed now (Zoom, or all of them with
+# no network) the flatpak-preinstall service installs in the background after the first boot.
+for ref in $(awk '/^\\[Flatpak Preinstall /{if(id)print id b; id=$3; sub(/]$/,"",id); b=""} /^Branch=/{b="//"substr($0,8)} END{if(id)print id b}' /usr/share/flatpak/preinstall.d/*.preinstall); do
+  flatpak install --system -y --noninteractive flathub "$ref" || echo "$ref deferred to first boot"
+done
 %end
 """
 

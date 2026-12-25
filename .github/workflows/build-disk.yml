@@ -70,22 +70,27 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Log in to GHCR (the image is private)
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ACTOR: ${{ github.actor }}
-        run: echo "$TOKEN" | sudo podman login ghcr.io -u "$ACTOR" --password-stdin
-
+      # Same steps as `just iso-stable`. bootc-image-builder picks installer repos by os-release ID
+      # and can't build for ID=aurora (osbuild/image-builder#2866), so the copy it builds from says
+      # ID=fedora; the installed PC's first update replaces /usr with the real stable image.
       - name: Build disk images
         id: build
-        uses: osbuild/bootc-image-builder-action@028e4d28330efe546229eb9cb52aee78174d2347 # main
-        with:
-          builder-image: ${{ env.BIB_IMAGE }}
-          config-file: ${{ matrix.disk-type == 'anaconda-iso' && './disk_config/iso-kde.toml' || './disk_config/disk.toml' }}
-          image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.DEFAULT_TAG }}
-          chown: ${{ env.USER_UID }}:${{ env.USER_GID }}
-          types: ${{ matrix.disk-type }}
-          additional-args: --use-librepo=True
+        env:
+          IMG: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.DEFAULT_TAG }}
+          CONFIG: ${{ matrix.disk-type == 'anaconda-iso' && 'disk_config/iso-kde.toml' || 'disk_config/disk.toml' }}
+        run: |
+          set -euo pipefail
+          sudo podman pull "$IMG"
+          printf 'FROM %s\nRUN sed -i "s/^ID=.*/ID=fedora/" /usr/lib/os-release\n' "$IMG" |
+            sudo podman build --pull=never -t localhost/necdos-iso:stable -f - .
+          mkdir -p output
+          sudo podman run --rm --privileged --pull=newer --security-opt label=type:unconfined_t \
+            -v "$PWD/$CONFIG:/config.toml:ro" -v "$PWD/output:/output" \
+            -v /var/lib/containers/storage:/var/lib/containers/storage \
+            "$BIB_IMAGE" --type "$DISK_TYPE" --use-librepo=True --chown "$USER_UID:$USER_GID" localhost/necdos-iso:stable
+          f=$(find output -name '*.iso' -o -name '*.qcow2' | head -1)
+          (cd "$(dirname "$f")" && sha256sum "$(basename "$f")" > "$(basename "$f").sha256")
+          echo "output-directory=$(dirname "$f")" >> "$GITHUB_OUTPUT"
 
       - name: Upload disk images and Checksum to Job Artifacts
         if: inputs.upload-to-s3 != true && github.event_name != 'pull_request'

@@ -179,14 +179,8 @@ done
 grep -q 'LookAndFeelPackage=dev.getaurora.aurora.desktop' /usr/share/kde-settings/kde-profile/default/xdg/kdeglobals
 grep -qx 'Icon=/usr/share/necdos/branding/logo-white.svg' /usr/share/applications/org.kde.plasma-welcome.desktop
 grep -q 'org.libreoffice.LibreOffice.writer.desktop' /usr/share/kde-settings/kde-profile/default/xdg/kicker-extra-favoritesrc
-# The image is private: bootc/rpm-ostree read this login to pull updates (and the installer's bootc switch).
-# REGISTRY_AUTH is "user:classic PAT with only read:packages". Local builds have no secret and skip it.
-if [[ -s /run/secrets/registry_auth ]]; then
-  install -d -m 0755 /usr/lib/ostree
-  printf '{"auths":{"ghcr.io":{"auth":"%s"}}}\n' "$(tr -d '\n' < /run/secrets/registry_auth | base64 -w0)" > /usr/lib/ostree/auth.json
-  chmod 0600 /usr/lib/ostree/auth.json
-  jq -e '.auths["ghcr.io"].auth | length > 0' /usr/lib/ostree/auth.json >/dev/null
-fi
+# The image is public: PCs pull updates with no login, so no registry token may be in the image.
+[[ ! -e /usr/lib/ostree/auth.json ]]
 # NECD brand fonts (licensed for all NECD machines): in the image, so every user has them from the first boot.
 fc-cache -f /usr/share/fonts/necd
 for fam in Macan "Macan Semi Bold" "Recoleta Light" "OTT Harry"; do

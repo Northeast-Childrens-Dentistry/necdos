@@ -23,7 +23,7 @@ Keep a small customization layer on Aurora stable using the Universal Blue image
 - Every push to `main` builds `testing`, signs it, verifies the signature, boot-tests it in a VM, then retags the same digest as `stable`. Any failure leaves `stable` unchanged.
 - Run a rebuild by hand: `gh workflow run build.yml --ref main`. Publish a candidate: `gh workflow run build.yml --ref <branch>` and approve the `candidate` deployment.
 - Failures open an `update-failure` issue; `stable` lagging Aurora by 14 days past the soak opens `update-stale`; healthchecks.io emails if the daily heartbeat stops.
-- The package is private. The image carries a read-only registry login (the `REGISTRY_AUTH` secret, `read:packages` only) so clients can pull updates. Clients only install images signed with `cosign.pub`. Never put any other secret in the image.
+- The image is public and PCs pull updates with no login. Clients only install images signed with `cosign.pub`. Never put a secret in the image: anyone can download it. `build.sh` fails the build if `/usr/lib/ostree/auth.json` exists.
 
 ### Clients, reboots and rollback
 
@@ -77,41 +77,70 @@ hostnamectl                                  # confirm "Static hostname"
 
 `ujust powerwash` asks for this name, so set it first. Reboot or log out and in to see it everywhere.
 
-## Make an installer ISO and test it in a VM
+## Get the installer ISO and test it in a VM
 
-The repository is private, so GitHub can't hand out the multi-GB ISO. Build it on your own PC. The ISO always installs the current `stable` image, and the installed PC then follows `stable` updates.
+The ISO always installs the current `stable` image, and the installed PC then follows `stable` updates. Download one that GitHub built, or build it yourself.
 
-### 1. What you need
+### Download it
 
-- A Linux PC (Fedora, Aurora or NECD OS), x86_64, with `sudo`, internet and about 30 GB free.
-- A GitHub account with access to the Northeast-Childrens-Dentistry organization. Ask Kevin to add you.
-- The tools `git`, `just`, `podman` and `gh`:
-  - Fedora: `sudo dnf install git just podman gh`
-  - NECD OS or Aurora: `git`, `just` and `podman` are already there; install `gh` with `brew install gh`.
+1. Sign in to GitHub (any account works). GitHub only lets signed-in users download build files.
+2. Open [Build disk images → successful runs](https://github.com/Northeast-Childrens-Dentistry/necdos/actions/workflows/build-disk.yml?query=branch%3Amain+is%3Asuccess) and click the newest run.
+3. Under **Artifacts**, click **necd-anaconda-iso** (about 5.5 GB). Files are kept for 90 days.
+4. Unzip it and check it: `sha256sum -c install.iso.sha256` should print `install.iso: OK`.
 
-### 2. Sign in to GitHub (once)
+Kevin starts a new build after each release that passes its VM test (**Actions → Build disk images → Run workflow**, platform `amd64`). Then skip to [Test it in a VM](#test-it-in-a-vm).
+
+### Or build it yourself
+
+#### 1. What you need
+
+A Linux PC, x86_64, with `sudo`, internet and about 30 GB free. No GitHub account is needed. Install the tools:
 
 ```bash
-gh auth login                      # GitHub.com, HTTPS, log in with a browser
-gh auth refresh -s read:packages   # needed to download the private image
-gh repo clone Northeast-Childrens-Dentistry/necdos
+sudo dnf install -y git just podman      # Fedora
+sudo apt install -y git just podman      # Debian 13 / Ubuntu 24.04 or newer
+sudo pacman -S --needed git just podman  # Arch, Manjaro, EndeavourOS
 ```
 
-### 3. Build the ISO
+On NECD OS or Aurora they are already there.
+
+#### 2. Build the ISO
 
 ```bash
-cd necdos && git pull
+git clone https://github.com/Northeast-Childrens-Dentistry/necdos.git
+cd necdos
 just iso-stable
 ```
 
 Type your `sudo` password when asked at the start. After that, you can walk away. The build takes 30–40 minutes. The ISO lands in `output/bootiso/install.iso` (about 5.5 GB).
 
-### 4. Test it in a VM
+### Test it in a VM
 
 Any VM app that boots with **UEFI** works. On Fedora: `sudo dnf install @virtualization`, then open **Virtual Machine Manager**. Create a VM from `install.iso` with:
 
 - 2 or more CPUs, 4 GB RAM or more, a 64 GB disk
 - **Firmware: UEFI**. In Virtual Machine Manager, tick "Customize configuration before install", then under Overview set Firmware to UEFI. Legacy BIOS will not boot.
+
+Or from a terminal. Install the VM tools (once):
+
+```bash
+sudo dnf install -y @virtualization                                                         # Fedora
+sudo apt install -y qemu-system-x86 ovmf libvirt-daemon-system virtinst virt-viewer         # Debian / Ubuntu
+sudo pacman -S --needed qemu-desktop libvirt virt-install virt-viewer edk2-ovmf dnsmasq     # Arch
+sudo systemctl enable --now libvirtd
+sudo virsh net-autostart default; sudo virsh net-start default   # "already active" is fine
+```
+
+Then create the VM. A window with the installer opens:
+
+```bash
+sudo cp output/bootiso/install.iso /var/lib/libvirt/images/necdos.iso
+sudo virt-install --name necdos-test --memory 6144 --vcpus 4 --disk size=64 \
+  --cdrom /var/lib/libvirt/images/necdos.iso --boot uefi \
+  --osinfo detect=on,require=off --network network=default --graphics spice
+```
+
+Open it again later with `sudo virt-viewer necdos-test` (start it first with `sudo virsh start necdos-test`). Delete it with `sudo virsh destroy necdos-test; sudo virsh undefine necdos-test --nvram --remove-all-storage`.
 
 In the installer:
 

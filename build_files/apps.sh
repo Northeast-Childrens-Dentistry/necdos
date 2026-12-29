@@ -93,6 +93,8 @@ rm -f /tmp/electron.zip
 [[ -s /usr/lib/carestack-desktop/app/index.js ]] || fail "carestack-desktop app"
 # No saved logins until a password manager tied to SSO replaces them.
 ! grep -rqE "wallet|fill-login|secret-tool" /usr/lib/carestack-desktop/app || fail "carestack saved-login code still present"
+# Document Center redirects to this storage host; without it documents open as blank tabs.
+grep -q "https://stcsprod003.blob.core.windows.net" /usr/lib/carestack-desktop/app/policy.js || fail "carestack document host"
 grep -qx '{"subdomain":"necdsa"}' /etc/carestack/config.json || fail "carestack practice lock"
 grep -q '^Exec=/usr/lib/carestack-desktop/electron/electron ' /usr/share/applications/necd-carestack.desktop || fail "carestack launcher"
 

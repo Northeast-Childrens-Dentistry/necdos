@@ -188,10 +188,15 @@ if [[ -s /run/secrets/registry_auth ]]; then
   jq -e '.auths["ghcr.io"].auth | length > 0' /usr/lib/ostree/auth.json >/dev/null
 fi
 # NECD brand fonts (licensed for all NECD machines): in the image, so every user has them from the first boot.
-fc-cache -f /usr/share/fonts/necd
-for fam in Macan "Macan Semi Bold" "Recoleta Light" "OTT Harry"; do
-  fc-list : family | tr ',' '\n' | grep -qx "$fam" || { echo "NECD font missing: $fam" >&2; exit 1; }
-done
+# The workflow puts them here from the private necd-fonts repo; published builds fail earlier without its key.
+if [[ -d /usr/share/fonts/necd ]]; then
+  fc-cache -f /usr/share/fonts/necd
+  for fam in Macan "Macan Semi Bold" "Recoleta Light" "OTT Harry"; do
+    fc-list : family | tr ',' '\n' | grep -qx "$fam" || { echo "NECD font missing: $fam" >&2; exit 1; }
+  done
+else
+  echo "Building without the NECD fonts (see necd-fonts)." >&2
+fi
 # ujust kevcops / removekevcops (personal setup)
 test -d /usr/share/icons/Papirus
 test -x /usr/libexec/necd/kevcops

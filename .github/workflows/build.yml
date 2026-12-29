@@ -47,6 +47,7 @@ jobs:
         env:
           SIGNING_SECRET_PRESENT: ${{ secrets.SIGNING_SECRET != '' }}
           REGISTRY_AUTH_PRESENT: ${{ secrets.REGISTRY_AUTH != '' }}
+          FONTS_KEY_PRESENT: ${{ secrets.NECD_FONTS_DEPLOY_KEY != '' }}
         run: |
           if [[ "${SIGNING_SECRET_PRESENT}" != "true" ]]; then
             echo "::error::Configure the SIGNING_SECRET repo secret before publishing."
@@ -56,10 +57,27 @@ jobs:
             echo "::error::Configure the REGISTRY_AUTH repo secret (user:read-only PAT) before publishing: PCs need it to pull the private image."
             exit 1
           fi
+          if [[ "${FONTS_KEY_PRESENT}" != "true" ]]; then
+            echo "::error::Configure the NECD_FONTS_DEPLOY_KEY repo secret (read-only deploy key of necd-fonts) before publishing."
+            exit 1
+          fi
 
       # These stage versions are pinned by https://github.com/renovatebot/renovate
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # Licensed fonts live in the private necd-fonts repo. Without the key (PRs from forks or Renovate) the build skips them.
+      - name: Fetch the NECD fonts
+        env:
+          FONTS_KEY: ${{ secrets.NECD_FONTS_DEPLOY_KEY }}
+        run: |
+          if [[ -z "${FONTS_KEY}" ]]; then echo "::warning::No NECD_FONTS_DEPLOY_KEY: building without the NECD fonts."; exit 0; fi
+          tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+          (umask 077; printf '%s\n' "${FONTS_KEY}" > "$tmp/key")
+          curl -fsSL --retry 3 https://api.github.com/meta | jq -r '.ssh_keys[] | "github.com " + .' > "$tmp/hosts"
+          GIT_SSH_COMMAND="ssh -i $tmp/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$tmp/hosts" \
+            git clone -q --depth 1 git@github.com:Northeast-Childrens-Dentistry/necd-fonts.git "$tmp/fonts"
+          install -D -m 0644 -t system_files/usr/share/fonts/necd "$tmp"/fonts/*.otf
 
       - name: Maximize build space
         uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6

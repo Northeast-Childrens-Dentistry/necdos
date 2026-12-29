@@ -1,3 +1,8 @@
+[Daemon]
+Autolock[$i]=true
+LockOnResume[$i]=true
+Timeout[$i]=5
+
 [Greeter]
 WallpaperPlugin=org.kde.image
 

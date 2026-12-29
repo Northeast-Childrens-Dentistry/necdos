@@ -44,7 +44,8 @@
 - **Updates are automatic.** They are downloaded during the day and applied by a reboot at 02:00 only when nobody is logged in. Nothing to do.
 - **If an update breaks something:** `sudo bootc rollback`, then reboot. Staff do not roll back; they call IT.
 - **Don't** `dnf install` or edit `/usr`. Changes vanish on the next update. Ask the admin to add apps to the image.
-- **Factory reset** of user data: `ujust powerwash` (admin only).
+- **Start over with a fresh setup:** `ujust powerwash` (admin only). It does **not** erase the disk: old files can still be read from it.
+- **Before a PC changes hands** (sold, given away, moved to another person): reinstall from the USB drive. Don't rely on `powerwash`.
 
 ## If it doesn't go well
 - **Won't boot from the USB drive:** try another USB port, re-write the drive, or turn Secure Boot off in firmware and tell the admin ⚠.

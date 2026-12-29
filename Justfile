@@ -294,14 +294,25 @@ _rootful_load_image $target_image=image_name $tag=default_tag:
         just sudoif podman pull "${target_image}:${tag}"
     fi
 
-# Build the installer ISO from the signed stable image, on this PC (needs sudo and ~25 GB free).
-# The repo is private, so CI can't hand out multi-GB ISOs; the ISO lands in output/bootiso/.
+# Build the installer ISO from the signed stable image, on this PC (needs sudo, cosign and ~25 GB free).
+# The image is private and the ISO contains it, so CI must not hand ISOs out; it lands in output/bootiso/.
 [group('Build Virtal Machine Image')]
 iso-stable:
     #!/usr/bin/env bash
     set -euo pipefail
-    img=ghcr.io/northeast-childrens-dentistry/necdos:stable
-    gh auth token | sudo podman login ghcr.io -u "$(gh api user -q .login)" --password-stdin
+    repo=ghcr.io/northeast-childrens-dentistry/necdos
+    command -v cosign >/dev/null || { echo "Install cosign first: brew install cosign" >&2; exit 1; }
+    user=$(gh api user -q .login)
+    # Check the NECD signature, then use exactly the digest that was signed (the tag could move meanwhile).
+    cosign_login=$(mktemp -d)   # keeps the GitHub login out of ~/.docker
+    trap 'rm -rf "$cosign_login"' EXIT
+    gh auth token | DOCKER_CONFIG=$cosign_login cosign login ghcr.io -u "$user" --password-stdin
+    digest=$(DOCKER_CONFIG=$cosign_login cosign verify --key cosign.pub --new-bundle-format=false "$repo:stable" |
+      jq -er '.[0].critical.image."docker-manifest-digest"')
+    rm -rf "$cosign_login"
+    [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "No valid NECD signature on $repo:stable" >&2; exit 1; }
+    img=$repo@$digest
+    gh auth token | sudo podman login ghcr.io -u "$user" --password-stdin
     sudo podman pull "$img"
     # bootc-image-builder picks installer repos by os-release ID and ignores ID_LIKE=fedora, so it
     # can't build an ISO for ID=aurora (osbuild/image-builder#2866). The ISO's copy says ID=fedora;

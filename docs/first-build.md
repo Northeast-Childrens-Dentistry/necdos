@@ -31,7 +31,7 @@ Automatic builds, promotion and signing are described in the README ("How update
 
 A missing secret guard cannot validate whether a supplied key is correct. Before any installation, verify the signature against the actual published digest and check the client signature policy. Published candidate tags remain experimental.
 
-The image package is public, so clients need no registry token. Integrity comes from the enforced cosign signature, not from privacy: never put a secret in the image. Secure Boot kernel trust is separate from OCI signing. Do not disable Secure Boot or image verification as a shortcut.
+The image package is private (it contains licensed fonts), so the image carries a read-only registry login that clients use to pull updates. Integrity comes from the enforced cosign signature, not from privacy: never put any other secret in the image. Secure Boot kernel trust is separate from OCI signing. Do not disable Secure Boot or image verification as a shortcut.
 
 ## Client signature policy
 

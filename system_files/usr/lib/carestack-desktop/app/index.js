@@ -76,15 +76,16 @@ function remove(f,t,detach=false){
  t.owner=null
  if(detach){
    const dest=frame();dest.tabs.push(t);select(dest,t)
- }else t.view.webContents.close()
+ }else t.view.webContents?.close()
  if(!f.tabs.length)f.win.close()
  else layout(f)
 }
 function notify(f,message){
  if(f&&!f.win.isDestroyed())dialog.showMessageBox(f.win,{message,type:'info'})
 }
-function newTab(f,url=home(id)){
- const view=new WebContentsView({webPreferences:{session:profile,nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}})
+function newTab(f,url=home(id),popup){
+ const webPreferences={session:profile,nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}
+ const view=new WebContentsView(popup?{webContents:popup.webContents,webPreferences}:{webPreferences})
  const t={num:++serial,view,owner:f}, wc=view.webContents
  f.tabs.push(t);select(f,t)
  const block=()=>notify(t.owner,'This preview blocked a destination outside your practice and CareStack sign-in, or an unsupported popup.')
@@ -92,9 +93,9 @@ function newTab(f,url=home(id)){
    if(!allowed(url,id)){e.preventDefault();block()}
  })
  wc.setWindowOpenHandler(details=>{
-   if(t.owner&&allowed(details.url,id)&&!details.postBody)newTab(t.owner,details.url)
-   else block()
-   return {action:'deny'}
+   if(!t.owner||!allowed(details.url,id)||details.postBody){block();return {action:'deny'}}
+   // A real popup, not a copy: CareStack keeps the window handle to print or finish a document.
+   return {action:'allow',overrideBrowserWindowOptions:{webPreferences},createWindow:options=>newTab(t.owner,details.url,options)}
  })
  wc.on('before-input-event',(e,i)=>shortcut(t.owner,e,i))
  wc.on('did-fail-load',(_e,code,_msg,_url,main)=>{
@@ -103,7 +104,9 @@ function newTab(f,url=home(id)){
  wc.on('did-finish-load',()=>layout(t.owner))
  wc.on('did-navigate',()=>layout(t.owner))
  wc.on('did-navigate-in-page',()=>layout(t.owner))
- wc.loadURL(url).catch(()=>{})
+ wc.on('destroyed',()=>{if(t.owner&&!t.owner.win.isDestroyed())remove(t.owner,t)}) // the page closed its own tab
+ if(!popup)wc.loadURL(url).catch(()=>{})
+ return wc
 }
 function shortcut(f,e,i){
  if(!f||f.setup||i.type!=='keyDown'||!i.control||i.alt)return

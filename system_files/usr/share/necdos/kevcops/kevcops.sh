@@ -13,7 +13,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 # ---------------------------------------------------------------- manifest
 FLATPAKS=(
   # everyday
-  com.vscodium.codium md.obsidian.Obsidian com.spotify.Client dev.vencord.Vesktop
+  com.vscodium.codium md.obsidian.Obsidian com.spotify.Client
   org.localsend.localsend_app net.meshlab.MeshLab com.github.IsmaelMartinez.teams_for_linux
   # creative
   com.obsproject.Studio
@@ -267,8 +267,6 @@ JSON
     mkdir -p "$(dirname "$cb")"
     printf '#!/bin/sh\nexec flatpak run com.vscodium.codium "$@"\n' > "$cb"; chmod +x "$cb"; own path "$cb"
   fi
-  # Same for Vesktop: the themer looks for its settings folder, which only exists after a first launch.
-  mkdir -p "$HOME/.var/app/dev.vencord.Vesktop/config/vesktop"
 
   say "plasma-themer ($THEME)"
   local src=$DATA/plasma-themer-src

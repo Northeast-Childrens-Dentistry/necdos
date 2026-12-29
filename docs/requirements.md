@@ -9,10 +9,10 @@ Recorded October 13, 2026. Implements the planning portion of [issue #1](https:/
 | Google Chrome | Installed, default browser, default HTTP/HTTPS handler for new users | Choose supported package channel and validate launchers in #5 |
 | Firefox | Installed alternative browser | Preserve upstream delivery where present; verify in #5 |
 | Brave | Installed alternative browser | Prefer Flatpak if workflow testing passes; #5 |
-| Krita | Installed by default on every NECD OS workstation; survives personal cleanup | Flatpak preferred; package identity and updates validated in #7 |
-| Zoom | Installed by default on every NECD OS workstation; survives personal cleanup | Flatpak `us.zoom.Zoom` (proprietary Zoom binary, community-maintained wrapper, not verified by Zoom). Verify meetings, audio/video, screen sharing under Wayland and updates in #7 |
-| LibreOffice | Installed by default on every NECD OS workstation; survives personal cleanup | Flatpak `org.libreoffice.LibreOffice` (MPL-2.0; not shipped by Aurora). Verify Word/Excel file compatibility, printing and updates in #7 |
-| Bottles | Installed by default for running Windows-only programs; survives personal cleanup | Flatpak `com.usebottles.bottles` (GPL-3.0). Bottles downloads its own Wine runners and includes Winetricks-style dependency installs, so the host needs no Wine package. Test the practice's actual Windows program (especially USB imaging sensors) in #7 |
+| Krita | Installed by default on every NECD OS workstation | Flatpak preferred; package identity and updates validated in #7 |
+| Zoom | Installed by default on every NECD OS workstation | Flatpak `us.zoom.Zoom` (proprietary Zoom binary, community-maintained wrapper, not verified by Zoom). Verify meetings, audio/video, screen sharing under Wayland and updates in #7 |
+| LibreOffice | Installed by default on every NECD OS workstation | Flatpak `org.libreoffice.LibreOffice` (MPL-2.0; not shipped by Aurora). Verify Word/Excel file compatibility, printing and updates in #7 |
+| Bottles | Installed by default for running Windows-only programs | Flatpak `com.usebottles.bottles` (GPL-3.0). Bottles downloads its own Wine runners and includes Winetricks-style dependency installs, so the host needs no Wine package. Test the practice's actual Windows program (especially USB imaging sensors) in #7 |
 | CareStack | Distinct Chrome app window/menu entry using supplied icon | https://necdsa.carestack.com; #6 |
 | Waydroid | Host runtime included, documented per-device Android initialization | Audit compatible Bazzite integration, kernel/binder, graphics, services and networking; #8 |
 | Aurora desktop utilities | Retain normal upstream KDE/desktop utilities | Inventory at build time; avoid duplicate installations; #7 |
@@ -20,7 +20,7 @@ Recorded October 13, 2026. Implements the planning portion of [issue #1](https:/
 | NECD fonts | Include NECD website font families | Source commit pinned below; desktop format and font names verified in #12 |
 | Apple emoji | Default emoji family where supported; retain glyph fallback | Linux font plus dedicated fontconfig preference; KDE/Qt and browser testing in #12 |
 
-The requested shared scope is the list above. Kevin confirmed Krita as a missing default app on October 13, 2026, and added Zoom the same day, LibreOffice and Bottles on October 14, 2026. Sunshine (shipped by Aurora) is removed. Teams for Linux is personal-only (kevcops manifest). This is a living manifest: future shared app additions go here and into #7, and are delivered by the normal NECD update/provisioning path. Personal-only additions go into the kevcops manifest and retain reversible installation tracking. Extra 3D imaging/design applications are excluded from the shared image. MeshLab is an explicit personal-only exception. No Google Play/GApps requirement has been specified for Waydroid. This does not remove Aurora base applications without a separate approved need.
+The requested shared scope is the list above. Kevin confirmed Krita as a missing default app on October 13, 2026, and added Zoom the same day, LibreOffice and Bottles on October 14, 2026. Sunshine (shipped by Aurora) is removed. This is a living manifest: future shared app additions go here and into #7, and are delivered by the normal NECD update/provisioning path. Personal apps are not part of this image or repository. Extra 3D imaging/design applications are excluded from the shared image. No Google Play/GApps requirement has been specified for Waydroid. This does not remove Aurora base applications without a separate approved need.
 
 Supplied icon filenames from the prior work: CS.ico, image.png and 64.png. Inspect bytes and associate each with its correct application before importing; filenames alone are not enough.
 
@@ -30,29 +30,7 @@ Supplied icon filenames from the prior work: CS.ico, image.png and 64.png. Inspe
 - NECD assets at commit bfef04932e0a8c7de02b8ffad618395942af1bb4: https://github.com/Northeast-Childrens-Dentistry/wp-theme/tree/bfef04932e0a8c7de02b8ffad618395942af1bb4/assets/fonts
 - Apple emoji Linux build: https://github.com/samuelngs/apple-emoji-ttf
 
-Font families and package assets are not yet enumerated. Issue #12 owns inventory, format compatibility, hashes and font asset distribution terms. Repository code licensing is not evidence of permission to redistribute proprietary font assets. Shared fonts must persist when removekevcops runs.
-
-## Personal setup manifest
-
-| Item | Activation | Reversal |
-| --- | --- | --- |
-| Aurora developer tools | Enabled by ujust kevcops; reproduce current upstream DX capabilities through a verified architecture | Remove command-owned tools or stage standard NECD deployment if full DX was used |
-| figma-linux-next | Install via the selected maintained project distribution; verify local fonts | Remove command-owned app/launcher; preserve personal settings |
-| NordVPN | Install and integrate actual host VPN client/daemon through an Aurora-compatible mechanism | Stop personal services, restore previous networking and reverse owned installation/settings |
-| MeshLab | Install as a Flatpak | Remove only if installed by kevcops; preserve preexisting installation and user data |
-| Teams for Linux | Install as a Flatpak (`com.github.IsmaelMartinez.teams_for_linux`, unofficial third-party client, GPL-3.0); verify sign-in, calls and screen sharing | Remove only if installed by kevcops; preserve preexisting installation, settings and sign-in data |
-
-Current upstream DX capability inventory to verify in #9: VS Code/devcontainers, Docker/Compose, Podman/Desktop, QEMU/KVM/virt-manager, Incus, Cockpit and diagnostics. Exact packages/versions follow the selected upstream image; this document does not hardcode stale package versions.
-
-### Living command contract
-
-1. Kevin can update the trusted personal manifest/script in this repository and invoke ujust kevcops to apply its current verified revision. Routine personal app additions should not require a complete NECD OS rebuild.
-2. Report the applied revision and retain the last working offline copy. Validate updates before executing them. Interrupted runs are recoverable and repeated invocations are harmless.
-3. Maintain a persistent ledger of installations and changed settings, including what existed before activation. Reconcile additions/removals across revisions; use the installed ledger during removal even if a new script drops old items.
-4. ujust removekevcops reverses command-owned installations and settings, preserving preexisting resources, projects, personal app settings and authentication data by default. This is an installation cleanup, not a user-data wipe.
-5. Removal runs only when Kevin invokes ujust removekevcops; nothing runs automatically at shutdown or boot. Full DX image changes and host VPN packages may require a reboot to complete activation or removal; document which steps need one.
-
-Implementation owners: #9 (developer architecture), #10 (living install/removal). Automatic shutdown cleanup was dropped on October 13, 2026 (#11 closed); removal is manual only. Shared apps, fonts and Waydroid survive personal cleanup.
+Font families and package assets are not yet enumerated. Issue #12 owns inventory, format compatibility, hashes and font asset distribution terms. Repository code licensing is not evidence of permission to redistribute proprietary font assets.
 
 ## Update and deployment requirements
 
@@ -100,10 +78,8 @@ On Windows, open System Information with Win+R → msinfo32 to find System Manuf
 - [ ] Validate Ethernet/Wi-Fi, audio, camera and every required peripheral.
 - [ ] Test CareStack authentication, printing, downloads and normal browser workload.
 - [ ] Test Waydroid startup/network/graphics and RAM pressure.
-- [ ] Exercise kevcops activation, repeat activation and manual removal.
-- [ ] Measure usability with personal developer/Figma/MeshLab workloads; document limits.
 - [ ] Verify signed update, reboot and rollback.
 
 ## Step 01 completion boundary
 
-Application and personal command requirements are recorded. Known pilot specs are recorded. Step 01 remains In Progress until the missing hardware inventory fields above are supplied or explicitly designated for later verification. No installation, destructive disk change or OS switch is authorized by this requirements capture alone.
+Application requirements are recorded. Known pilot specs are recorded. Step 01 remains In Progress until the missing hardware inventory fields above are supplied or explicitly designated for later verification. No installation, destructive disk change or OS switch is authorized by this requirements capture alone.

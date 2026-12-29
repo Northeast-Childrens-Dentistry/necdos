@@ -4,7 +4,7 @@
 # Run through `ujust kevcops` / `ujust removekevcops`, which fetch the newest copy of this file.
 #
 # Order of preference for apps: Flatpak (Flathub, then a release bundle) > RPM (rpm-ostree, applied live)
-# > anything else (AppImage, per-user installer). CLI tools come from Homebrew.
+# > anything else (per-user installer). CLI tools come from Homebrew.
 # Everything installed here is written to a ledger, and `remove` undoes only ledger entries, newest
 # first, so apps or settings that existed before the first run are left alone.
 set -euo pipefail
@@ -32,7 +32,6 @@ REPO_RPMS=(alacritty rsms-inter-fonts jetbrains-mono-fonts-all pop-icon-theme)
 URL_RPMS=(
   "penguin-mail|github:c9dev/penguin-mail:x86_64\\.rpm$"   # RPM, not the Flatpak bundle: agents need the host
 )
-WHATSAPP=xeco23/WasIstLos   # archived 2024 and gone from Flathub: only an AppImage is left
 NERD_FONT=JetBrainsMono
 CODIUM_EXTENSIONS=(anthropic.claude-code redhat.vscode-yaml github.vscode-github-actions expo.vscode-expo-tools
                    ms-python.python ms-python.debugpy ms-toolsai.jupyter openai.chatgpt)
@@ -206,21 +205,6 @@ REPO
     else echo "  These apply at the next restart: ${names[*]}"; fi
   elif ((${#add[@]})); then warn "rpm-ostree install failed: ${names[*]}"; fi
 
-  say "WhatsApp: WasIstLos (AppImage, unpacked per user)"
-  local wa=$DATA/wasistlos desk=$DATA/applications/wasistlos.desktop
-  if [[ -e $wa ]] && ! owns path "$wa"; then echo "  already installed; not managed"
-  elif url=$(gh_asset "$WHATSAPP" 'x86_64\.AppImage$') && [[ -n $url ]] && ! src_is wasistlos "$url"; then
-    fetch "$url" "$tmp/wa.AppImage" && chmod +x "$tmp/wa.AppImage" &&
-      (cd "$tmp" && ./wa.AppImage --appimage-extract >/dev/null) && {
-        rm -rf "$wa"; mv "$tmp/squashfs-root" "$wa"; own path "$wa"
-        local icon; icon=$(ls "$wa"/*.png "$wa"/*.svg 2>/dev/null | head -n1)
-        mkdir -p "$DATA/applications"
-        printf '[Desktop Entry]\nType=Application\nName=WhatsApp\nGenericName=WasIstLos\nExec=%s/AppRun %%U\nIcon=%s\nCategories=Network;Chat;\n' \
-          "$wa" "${icon:-whatsapp}" > "$desk"
-        own path "$desk"; echo "$url" > "$STATE/src-wasistlos"
-      } || warn "WasIstLos failed"
-  fi
-
   say "Figma font agent: start now and with every login"
   local fa=io.github.hominluo.FigmaFontAgent auto=$HOME/.config/autostart/io.github.hominluo.FigmaFontAgent.desktop
   if owns flatpak "$fa"; then
@@ -330,7 +314,6 @@ JSON
   pins+=(applications:io.github.c9dev.PenguinMail.desktop)
   pins+=(applications:org.mozilla.thunderbird_esr.desktop applications:systemsettings.desktop
          applications:necd-carestack.desktop applications:com.vscodium.codium.desktop)
-  pins+=(applications:wasistlos.desktop)
   pins+=(applications:com.github.IsmaelMartinez.teams_for_linux.desktop)
   local IFS=,
   if qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
@@ -361,6 +344,9 @@ reconcile() {
         disown_ flatpak "$id" ;;
       brew)    inlist "$id" "${BREWS[@]}"    || { say "No longer listed: $id"; undo brew "$id"; disown_ brew "$id"; } ;;
       rpm)     inlist "$id" "${REPO_RPMS[@]}" nordvpn nordvpn-gui "${URL_RPMS[@]%%|*}" || { say "No longer listed: $id"; undo rpm "$id"; disown_ rpm "$id"; } ;;
+      path)    # WhatsApp (WasIstLos) was dropped 2026-12-29
+        [[ $id == "$DATA/wasistlos" || $id == "$DATA/applications/wasistlos.desktop" ]] || continue
+        say "No longer listed: $id"; undo path "$id"; rm -f "$STATE/src-wasistlos" ;;
       claude)  disown_ claude - ;;   # now installed for every user at login (user-setup hook), so keep it
     esac
   done < <(cat "$LEDGER")

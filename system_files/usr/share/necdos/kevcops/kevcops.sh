@@ -317,7 +317,12 @@ JSON
   pins+=(applications:com.github.IsmaelMartinez.teams_for_linux.desktop)
   local IFS=,
   if qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
-       "$(sed "s|@LAUNCHERS@|${pins[*]}|" "$here/layout.js")" >/dev/null; then :
+       "$(sed "s|@LAUNCHERS@|${pins[*]}|" "$here/layout.js")" >/dev/null; then
+    # Plasma can keep stale images of the bar's background and draw none, so the wallpaper shows through (looks like
+    # light mode). Rebuild them; stop the shell first, as it may save the old ones on exit.
+    systemctl --user stop plasma-plasmashell.service || true
+    rm -f "$HOME"/.cache/plasma_theme_* "$HOME"/.cache/ksvg-elements*
+    systemctl --user start plasma-plasmashell.service || warn "Plasma didn't restart; log out and back in"
   else warn "couldn't reach Plasma; run 'ujust kevcops' from your desktop session for the dock and top bar"; fi
   unset IFS
 

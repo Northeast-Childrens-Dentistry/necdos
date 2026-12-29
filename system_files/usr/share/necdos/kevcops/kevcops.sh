@@ -128,15 +128,15 @@ apply() {
 
   say "Command-line tools and dev stacks (Homebrew)"
   [[ -x $BREW ]] || { warn "Homebrew isn't set up yet (brew-setup.service runs at first boot); skipping"; BREWS=(); }
-  want=()
+  want=()   # `brew list` without --formula: some of these are casks (codex)
   for f in "${BREWS[@]}"; do
-    if "$BREW" list --formula "$f" >/dev/null 2>&1; then owns brew "$f" || echo "  $f already installed; not managed"; continue; fi
+    if "$BREW" list "$f" >/dev/null 2>&1; then owns brew "$f" || echo "  $f already installed; not managed"; continue; fi
     want+=("$f")
   done
   if ((${#want[@]})); then   # one call; HOMEBREW_ASK (set by the base image) would stop for y/n on every formula
     env -u HOMEBREW_ASK HOMEBREW_NO_ENV_HINTS=1 NONINTERACTIVE=1 "$BREW" install "${want[@]}" </dev/null ||
       warn "some formulas failed"
-    for f in "${want[@]}"; do "$BREW" list --formula "$f" >/dev/null 2>&1 && own brew "$f" || warn "brew $f failed"; done
+    for f in "${want[@]}"; do "$BREW" list "$f" >/dev/null 2>&1 && own brew "$f" || warn "brew $f failed"; done
   fi
 
   say "Flatpak bundles from GitHub releases"
@@ -192,7 +192,8 @@ REPO
     sudo rpm-ostree uninstall "${swap[@]}" "${args[@]}" && ok=1
   elif ((${#add[@]})); then
     if sudo rpm-ostree install -y --idempotent --apply-live "${add[@]}"; then ok=1 live=1
-    # Live apply is refused when an OS update is already staged; then it all lands at the next restart.
+    # Live apply is refused when an OS update is already staged or a package changes an existing
+    # directory ("Changed directories are not supported yet"); then it all lands at the next restart.
     elif sudo rpm-ostree install -y --idempotent "${add[@]}"; then ok=1; fi
   fi
   if ((ok)); then
@@ -240,24 +241,6 @@ REPO
   if [[ -d $DATA/pods ]] && ! owns pods -; then echo "  already installed; not managed"
   else curl -fsSL https://github.com/superultrainc/pods/releases/latest/download/install.sh | sh && own pods - || warn "Pods failed"; fi
 
-  say "plasma-themer ($THEME)"
-  local src=$DATA/plasma-themer-src
-  if [[ -d $src/.git ]]; then git -C "$src" pull -q --ff-only || warn "themer update failed"
-  else git clone -q https://github.com/envy-vain/plasma-themer "$src" && own themer "$src"; fi
-  if ! grep -q '^kdebackup ' "$LEDGER"; then   # snapshot KDE settings once, before kevcops changes any
-    "$src/install/backup.sh" kevcops-before
-    local b; b=$(ls -1t "$DATA"/plasma-themer/backups/*-kevcops-before.tar.zst | head -n1)
-    cp "$src/install/restore.sh" "$b.restore"   # keep the restorer even after the themer is removed
-    own kdebackup "$b"
-  fi
-  python3 -c 'import jinja2' 2>/dev/null || {
-    python3 -m pip --version >/dev/null 2>&1 || { python3 -m ensurepip --user >/dev/null && own pip pip; }
-    python3 -m pip install --user -q jinja2 && own pip jinja2
-  }
-  "$src/install.sh" --no-system || warn "themer install reported a problem"
-  mkdir -p "$HOME/.config/plasma-themer"; echo "$CURSOR" > "$HOME/.config/plasma-themer/cursor-theme"
-  "$HOME/.local/bin/themer" set "$THEME" || warn "themer set $THEME failed"
-
   say "VSCodium settings and extensions"
   local cs=$HOME/.var/app/com.vscodium.codium/config/VSCodium/User/settings.json
   if [[ ! -e $cs ]]; then
@@ -277,6 +260,35 @@ JSON
   for e in "${CODIUM_EXTENSIONS[@]}"; do
     flatpak run com.vscodium.codium --install-extension "$e" >/dev/null 2>&1 || warn "extension $e"
   done
+  # The Flatpak has no `codium` command, and plasma-themer calls VSCodium "not installed" without one.
+  local cb=$HOME/.local/bin/codium
+  export PATH=$HOME/.local/bin:$PATH
+  if ! command -v codium >/dev/null; then
+    mkdir -p "$(dirname "$cb")"
+    printf '#!/bin/sh\nexec flatpak run com.vscodium.codium "$@"\n' > "$cb"; chmod +x "$cb"; own path "$cb"
+  fi
+  # Same for Vesktop: the themer looks for its settings folder, which only exists after a first launch.
+  mkdir -p "$HOME/.var/app/dev.vencord.Vesktop/config/vesktop"
+
+  say "plasma-themer ($THEME)"
+  local src=$DATA/plasma-themer-src
+  if [[ -d $src/.git ]]; then git -C "$src" checkout -q -- bin/themer; git -C "$src" pull -q --ff-only || warn "themer update failed"
+  else git clone -q https://github.com/envy-vain/plasma-themer "$src" && own themer "$src"; fi
+  # Python 3.14+ worker processes re-import bin/themer; without this guard its setup crashes. Drop once upstream has it.
+  grep -q __main__ "$src/bin/themer" || sed -i 's/^sys\.exit(main())$/if __name__ == "__main__":\n    sys.exit(main())/' "$src/bin/themer"
+  if ! grep -q '^kdebackup ' "$LEDGER"; then   # snapshot KDE settings once, before kevcops changes any
+    "$src/install/backup.sh" kevcops-before
+    local b; b=$(ls -1t "$DATA"/plasma-themer/backups/*-kevcops-before.tar.zst | head -n1)
+    cp "$src/install/restore.sh" "$b.restore"   # keep the restorer even after the themer is removed
+    own kdebackup "$b"
+  fi
+  python3 -c 'import jinja2' 2>/dev/null || {
+    python3 -m pip --version >/dev/null 2>&1 || { python3 -m ensurepip --user >/dev/null && own pip pip; }
+    python3 -m pip install --user -q jinja2 && own pip jinja2
+  }
+  "$src/install.sh" --no-system || warn "themer install reported a problem"
+  mkdir -p "$HOME/.config/plasma-themer"; echo "$CURSOR" > "$HOME/.config/plasma-themer/cursor-theme"
+  "$HOME/.local/bin/themer" set "$THEME" || warn "themer set $THEME failed"
 
   say "KDE: title bar, effects, widgets, fonts"
   put "$here/assets/aurorae/Orchis-dark" "$DATA/aurorae/themes/Orchis-dark"
@@ -305,8 +317,7 @@ JSON
 
   say "KDE: dock and top bar"
   local pins=(applications:org.kde.dolphin.desktop applications:com.google.Chrome.desktop)
-  local d
-  d=$(ls /usr/share/applications/*[Aa]lacritty*.desktop 2>/dev/null | head -n1) && pins+=("applications:$(basename "$d")")
+  pins+=(applications:Alacritty.desktop)   # may only exist after the restart that finishes the RPMs
   pins+=(applications:io.github.c9dev.PenguinMail.desktop)
   pins+=(applications:org.mozilla.thunderbird_esr.desktop applications:systemsettings.desktop
          applications:necd-carestack.desktop applications:com.vscodium.codium.desktop)

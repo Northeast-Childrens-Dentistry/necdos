@@ -1,5 +1,5 @@
 'use strict'
-const {app,BrowserWindow,WebContentsView,ipcMain,session,dialog,Menu}=require('electron')
+const {app,BrowserWindow,WebContentsView,ipcMain,session,dialog,Menu,Notification}=require('electron')
 const path=require('node:path'), fs=require('node:fs')
 const {practice,home,allowed}=require('./policy')
 app.setName('CareStack Desktop')
@@ -29,6 +29,8 @@ function start(){
  profile=session.fromPartition('persist:practice-'+id)
  profile.setPermissionRequestHandler((_wc,_perm,done)=>done(false))
  profile.setPermissionCheckHandler(()=>false)
+ // Runs in every tab next to any other preload; the check avoids adding it twice after switching practices.
+ if(!profile.getPreloadScripts().length)profile.registerPreloadScript({type:'frame',filePath:path.join(__dirname,'notify.js')})
  newTab(frame())
 }
 function frame(setup=false){
@@ -83,8 +85,33 @@ function remove(f,t,detach=false){
 function notify(f,message){
  if(f&&!f.win.isDestroyed())dialog.showMessageBox(f.win,{message,type:'info'})
 }
+const alerts=new Set() // keeps notifications alive so clicking them works
+let lastAlert={}
+function onPractice(t){
+ try{return new URL(t.view.webContents.getURL()).origin===new URL(home(id)).origin}catch{return false}
+}
+function announce(t,from){
+ if(!t.owner||typeof from!=='string')return
+ // Already looking at CareStack: its own pop-up is on screen.
+ if([...windows.values()].some(f=>f.active&&f.win.isFocused()&&onPractice(f.active)))return
+ // Every open tab reports the same message; one alert is enough.
+ if(from===lastAlert.from&&Date.now()-lastAlert.at<3000)return
+ lastAlert={from,at:Date.now()}
+ // Sender only: message text can name patients and would stay in the desktop's notification history.
+ const n=new Notification({title:'New CareStack message',body:from.slice(0,120),icon,silent:true}) // CareStack plays its own sound
+ alerts.add(n)
+ n.on('close',()=>alerts.delete(n))
+ n.on('click',()=>{
+  alerts.delete(n)
+  const f=t.owner||[...windows.values()][0]
+  if(!f)return
+  if(t.owner&&f.active!==t)select(f,t)
+  f.win.restore();f.win.show();f.win.focus()
+ })
+ n.show()
+}
 function newTab(f,url=home(id),popup){
- const webPreferences={session:profile,nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}
+ const webPreferences={session:profile,nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,backgroundThrottling:false} // keeps the page "visible" when covered, or CareStack skips its message pop-up
  const view=new WebContentsView(popup?{webContents:popup.webContents,webPreferences}:{webPreferences})
  const t={num:++serial,view,owner:f}, wc=view.webContents
  f.tabs.push(t);select(f,t)
@@ -104,6 +131,7 @@ function newTab(f,url=home(id),popup){
  wc.on('did-finish-load',()=>layout(t.owner))
  wc.on('did-navigate',()=>layout(t.owner))
  wc.on('did-navigate-in-page',()=>layout(t.owner))
+ wc.on('ipc-message',(e,channel,from)=>{if(channel==='chat-message'&&e.senderFrame===wc.mainFrame)announce(t,from)})
  wc.on('destroyed',()=>{if(t.owner&&!t.owner.win.isDestroyed())remove(t.owner,t)}) // the page closed its own tab
  if(!popup)wc.loadURL(url).catch(()=>{})
  return wc

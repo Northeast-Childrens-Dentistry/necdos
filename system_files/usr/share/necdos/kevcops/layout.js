@@ -6,6 +6,7 @@ var top = new Panel;
 top.location = "top";
 top.height = 32;
 top.floating = true;
+top.opacity = "opaque";  // the default turns see-through when no window is maximized; on an AMD PC the background then vanished
 ["org.kde.plasma.kickoff", "org.kde.plasma.appmenu", "org.kde.plasma.panelspacer",
  "org.kde.plasma.marginsseparator", "com.superwhisper.pods", "org.kde.plasma.systemtray",
  "org.kde.plasma.marginsseparator", "org.kde.plasma.aiusage", "org.kde.plasma.digitalclock",

@@ -317,7 +317,10 @@ JSON
   pins+=(applications:com.github.IsmaelMartinez.teams_for_linux.desktop)
   local IFS=,
   if qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
-       "$(sed "s|@LAUNCHERS@|${pins[*]}|" "$here/layout.js")" >/dev/null; then :
+       "$(sed "s|@LAUNCHERS@|${pins[*]}|" "$here/layout.js")" >/dev/null; then
+    # Redraw the bar from scratch: on an AMD PC its background vanished whenever its look changed (see layout.js).
+    # The pause lets Plasma save the new layout first.
+    sleep 3; systemctl --user restart plasma-plasmashell.service || warn "Plasma didn't restart; log out and back in"
   else warn "couldn't reach Plasma; run 'ujust kevcops' from your desktop session for the dock and top bar"; fi
   unset IFS
 

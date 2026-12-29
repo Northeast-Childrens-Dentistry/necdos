@@ -4,3 +4,5 @@ output
 _build-*/**
 *_chunkah_*
 *_rpm-ostree_*
+# Licensed fonts: only in the private necd-fonts repo
+system_files/usr/share/fonts/necd/

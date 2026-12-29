@@ -53,7 +53,7 @@ The pilot PC (Intel Core i3-7100, 8 GB RAM) is below the CPU baseline and its UE
 - Google Chrome installed and default; Firefox and Brave installed options.
 - CareStack Desktop (Electron wrapper, pinned and in favorites): locked to https://necdsa.carestack.com by /etc/carestack/config.json. It does not save logins; a password manager tied to SSO will handle that later.
 - Waydroid included using compatible integration audited from Bazzite.
-- Windows 11 fonts from the requested pjobson/Microsoft-Fonts directory, NECD fonts from wp-theme, and Apple emoji as the default emoji font with fallback. See issue #12 for exact sources and font distribution/rendering checks.
+- Windows 11 fonts from the requested pjobson/Microsoft-Fonts directory, NECD fonts from the private necd-fonts repo (added at build time; keep the image private), and Apple emoji as the default emoji font with fallback. See issue #12 for exact sources and font distribution/rendering checks.
 - Normal Aurora desktop utilities retained. No extra shared 3D imaging/design suite.
 
 ## Living personal setup

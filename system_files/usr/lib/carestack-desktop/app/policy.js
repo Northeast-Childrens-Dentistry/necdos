@@ -6,10 +6,15 @@ function practice(input) {
   return m[1]
 }
 function home(id) { return 'https://' + id + '.carestack.com/' }
+// CareStack serves documents by redirecting to its Azure storage account.
+// Exact host on purpose: anyone can register other *.blob.core.windows.net names.
+const FILES = 'https://stcsprod003.blob.core.windows.net'
 function allowed(url,id) {
   try {
     const u = new URL(url)
-    return (u.origin === new URL(home(id)).origin || u.origin === 'https://id.carestack.com') && u.protocol==='https:' && !u.username && !u.password
+    const own = new URL(home(id)).origin
+    if (u.protocol === 'blob:') return u.origin === own // pages and PDFs the practice site builds itself
+    return [own,'https://id.carestack.com',FILES].includes(u.origin) && u.protocol==='https:' && !u.username && !u.password
   } catch { return false }
 }
 module.exports = {practice,home,allowed}

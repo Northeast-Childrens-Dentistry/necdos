@@ -287,6 +287,17 @@ JSON
   "$src/install.sh" --no-system || warn "themer install reported a problem"
   mkdir -p "$HOME/.config/plasma-themer"; echo "$CURSOR" > "$HOME/.config/plasma-themer/cursor-theme"
   "$HOME/.local/bin/themer" set "$THEME" || warn "themer set $THEME failed"
+  # The themer adds its own fastfetch config, which hides the NECD logo. Point at the system one instead: the
+  # themer leaves any existing link alone. A config you wrote yourself is kept.
+  local ff=$HOME/.config/fastfetch/config.jsonc
+  if [[ $(readlink "$ff") == */plasma-themer/* || ( ! -e $ff && ! -L $ff ) ]]; then
+    mkdir -p "$(dirname "$ff")"; ln -sfn /etc/xdg/fastfetch/config.jsonc "$ff"; own path "$ff"
+  fi
+  # Big enough for the welcome banner plus the whole fastfetch logo and info. Sizes you set yourself are kept.
+  local al=$HOME/.config/alacritty/alacritty.toml size='dimensions = { columns = 110, lines = 38 }'
+  if [[ -f $al ]] && ! grep -qE '^\[window\.dimensions\]|^ *(window\.)?dimensions' "$al"; then
+    if grep -q '^\[window\]' "$al"; then sed -i "/^\[window\]/a $size" "$al"; else printf '\n[window]\n%s\n' "$size" >> "$al"; fi
+  fi
 
   say "KDE: title bar, effects, widgets, fonts"
   put "$here/assets/aurorae/Orchis-dark" "$DATA/aurorae/themes/Orchis-dark"

@@ -29,8 +29,9 @@ jobs:
   build_push:
     name: Build and push image
     runs-on: ubuntu-26.04
-    # Signing and registry secrets are repo secrets: GitHub Free has no environment secrets in private repos.
-    # Pushing and signing still only happen outside pull requests (see the `if:`s below).
+    # The signing key lives only in the `release` environment, which GitHub opens to `main` alone.
+    # Pull requests and runs on other branches only build: they never push or sign.
+    environment: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && 'release' || '' }}
 
     permissions:
       contents: read
@@ -43,14 +44,14 @@ jobs:
 
     steps:
       - name: Require signing configuration before publication
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           SIGNING_SECRET_PRESENT: ${{ secrets.SIGNING_SECRET != '' }}
           REGISTRY_AUTH_PRESENT: ${{ secrets.REGISTRY_AUTH != '' }}
           FONTS_KEY_PRESENT: ${{ secrets.NECD_FONTS_DEPLOY_KEY != '' }}
         run: |
           if [[ "${SIGNING_SECRET_PRESENT}" != "true" ]]; then
-            echo "::error::Configure the SIGNING_SECRET repo secret before publishing."
+            echo "::error::Configure SIGNING_SECRET in the release environment before publishing."
             exit 1
           fi
           if [[ "${REGISTRY_AUTH_PRESENT}" != "true" ]]; then
@@ -176,17 +177,17 @@ jobs:
             "${DEFAULT_TAG}" \
             "${ALIAS_TAGS}"
 
-      # Pull requests never log in, push or sign.
+      # Only main logs in, pushes or signs.
       - name: Login to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push To GHCR
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         id: push-image
         env:
           ALIAS_TAGS: ${{ steps.gen-build-tags.outputs.alias_tags }}
@@ -199,7 +200,7 @@ jobs:
           echo "image=${IMAGE_REGISTRY}/${IMAGE_NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Sign container image
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           COSIGN_EXPERIMENTAL: false
           COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
@@ -212,7 +213,7 @@ jobs:
           cosign sign -y --new-bundle-format=false --use-signing-config=false --key env://COSIGN_PRIVATE_KEY ${IMAGE_REGISTRY}/${IMAGE_NAME}@${DIGEST}
 
       - name: Add remaining tags to the signed digest
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           ALIAS_TAGS: ${{ steps.gen-build-tags.outputs.alias_tags }}
           DIGEST: ${{ steps.push-image.outputs.digest }}
@@ -227,7 +228,7 @@ jobs:
   verify:
     name: Verify signature and boot
     needs: build_push
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -264,7 +265,7 @@ jobs:
       # PCs pull with the REGISTRY_AUTH baked into the image; prove that login works now, while the
       # image is still reachable anonymously, so a bad token never strands PCs after it goes private.
       - name: Check the PC registry login
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           REGISTRY_AUTH: ${{ secrets.REGISTRY_AUTH }}
         run: |

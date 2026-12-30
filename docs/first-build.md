@@ -5,7 +5,7 @@ This stage proves that a minimal NECD layer can be built on Aurora stable. It do
 ## Contents
 
 - Base: ghcr.io/ublue-os/aurora:stable, pinned by digest in Containerfile (Renovate bumps it after a 5-day soak).
-- Name: necdos; stable, stable-<date>, testing-* and candidate-* tags (see README).
+- Name: necdos; stable, stable-<date> and testing-* tags (see README).
 - Identity: /usr/share/necdos/release.json, with ready_for_practice=false.
 - Preserve Aurora packages, services and OS identity. Remove inherited example tmux installation and Podman socket enablement.
 - Retain bootc container lint. Mark image metadata as prerelease.
@@ -27,9 +27,9 @@ These commands build/inspect a container only. They do not install or switch the
 
 ## Publication and signing
 
-Automatic builds, promotion and signing are described in the README ("How updates reach the clinic"). Signing secrets live in the release (main only) and candidate (approval required) GitHub environments; pull requests never receive them. No signing key is committed.
+Automatic builds, promotion and signing are described in the README ("How updates reach the clinic"). Signing secrets live in the `release` GitHub environment, which only `main` can use; pull requests and other branches never receive them. No signing key is committed.
 
-A missing secret guard cannot validate whether a supplied key is correct. Before any installation, verify the signature against the actual published digest and check the client signature policy. Published candidate tags remain experimental.
+A missing secret guard cannot validate whether a supplied key is correct. Before any installation, verify the signature against the actual published digest and check the client signature policy.
 
 The image package is private (it contains licensed fonts), so the image carries a read-only registry login that clients use to pull updates. Integrity comes from the enforced cosign signature, not from privacy: never put any other secret in the image. Secure Boot kernel trust is separate from OCI signing. Do not disable Secure Boot or image verification as a shortcut.
 
@@ -38,7 +38,7 @@ The image package is private (it contains licensed fonts), so the image carries 
 The image ships `/etc/pki/containers/necd.pub` (the cosign public key) and a `sigstoreSigned` entry for `ghcr.io/northeast-childrens-dentistry/necdos` in `/etc/containers/policy.json`, with `use-sigstore-attachments` set in `/etc/containers/registries.d/necdos.yaml`. The policy is only applied when the machine pulls the image through the signed transport. Switch with:
 
 ```bash
-sudo bootc switch --enforce-container-sigpolicy ghcr.io/northeast-childrens-dentistry/necdos:candidate
+sudo bootc switch --enforce-container-sigpolicy ghcr.io/northeast-childrens-dentistry/necdos:stable
 ```
 
 A plain `bootc switch` (without the flag) does not verify signatures. After a signed switch, `bootc status` and the terminal image line show the lock. Negative test: switching with the flag to an unsigned digest must be refused.

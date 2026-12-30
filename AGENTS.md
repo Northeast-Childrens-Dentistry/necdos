@@ -18,7 +18,8 @@ Check `gh run list --limit 5` first. The rules below are from `.github/workflows
 | Open or update a PR | Safe. Builds and lints only, never pushes or signs, and runs in its own concurrency group. |
 | Merge to `main` (code, not just `*.md`/`docs/`) | **Starts a build** that pushes `testing-*`, signs, boot-tests, then promotes to `stable`. Clinic PCs and any VM following `stable` will update to it. |
 | Several runs on `main` | They queue (`cancel-in-progress` only for PRs); promotions are serialized. |
-| `workflow_dispatch` on `main` or a branch | Builds, signs and publishes `candidate*` tags. Doesn't touch `stable`. |
+| `workflow_dispatch` on `main` | **Same as a merge**: signs, boot-tests, then promotes to `stable`. |
+| `workflow_dispatch` on another branch | Safe. Builds only, never pushes or signs. |
 
 When unsure: open a PR and don't merge or dispatch until the user says their test is finished. Merging is now a release.
 

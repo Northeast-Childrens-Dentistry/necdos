@@ -17,11 +17,11 @@ Keep a small customization layer on Aurora stable using the Universal Blue image
 | `stable` | Last image that passed every check | Clinic PCs |
 | `stable-<YYYYMMDD>` | Each promoted stable | Rollback points |
 | `testing-*` | A `main` build before checks finish | Nobody |
-| `candidate-*` | Feature work dispatched from a branch | Admin testing (VM, USB) |
 
 - The Aurora base is pinned by digest in `Containerfile`. Renovate proposes a new digest 5 days after Aurora publishes it and merges it if the PR build passes. The build checks Aurora's signature (`aurora.pub`) first.
 - Every push to `main` builds `testing`, signs it, verifies the signature, boot-tests it in a VM, then retags the same digest as `stable`. Any failure leaves `stable` unchanged.
-- Run a rebuild by hand: `gh workflow run build.yml --ref main`. Publish a candidate: `gh workflow run build.yml --ref <branch>` and approve the `candidate` deployment.
+- Run a rebuild by hand: `gh workflow run build.yml --ref main`. On any other branch this only builds; nothing is pushed or signed. To try a branch in a VM, build it locally with `just build` and `just build-qcow2`.
+- The signing key is stored only in the `release` GitHub environment, which only `main` can use.
 - Failures open an `update-failure` issue; `stable` lagging Aurora by 14 days past the soak opens `update-stale`; healthchecks.io emails if the daily heartbeat stops.
 - The package is private. The image carries a read-only registry login (the `REGISTRY_AUTH` secret, `read:packages` only) so clients can pull updates. Clients only install images signed with `cosign.pub`. Never put any other secret in the image.
 
@@ -35,7 +35,7 @@ Keep a small customization layer on Aurora stable using the Universal Blue image
 
 ### Signing key rotation (only if the key may have leaked)
 
-Done with the admin step by step: generate a new pair; ship both public keys in the image (policy.json lists both) for one release; switch the `release`/`candidate` secrets to the new key; once all clients run that release, remove the old public key.
+Done with the admin step by step: generate a new pair; ship both public keys in the image (policy.json lists both) for one release; switch the `release` environment's secrets to the new key; once all clients run that release, remove the old public key.
 
 ## System requirements
 

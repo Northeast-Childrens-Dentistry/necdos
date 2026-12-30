@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 # Entry point for `ujust necd-box`: connects this user to the NECD mini PC.
 # Fetches the newest installer from necd-box-client main, so changes don't wait for an OS update.
-# ponytail: trusts GitHub HTTPS + necd-box-client main (same trust as kevcops); add commit-signature checks if that changes.
+# ponytail: trusts GitHub HTTPS + necd-box-client main; add commit-signature checks if that changes.
 set -euo pipefail
 repo=https://github.com/Northeast-Childrens-Dentistry/necd-box-client.git
 tmp=$(mktemp -d)

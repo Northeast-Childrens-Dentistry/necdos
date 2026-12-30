@@ -8,7 +8,7 @@ An Aurora-based workstation image for Northeast Children’s Dentistry and a pre
 
 ## Architecture and updates
 
-Keep a small customization layer on Aurora stable using the Universal Blue image template. No full Aurora fork or routine upstream source merges. Standard and, if needed for reversible personal tooling, DX variants share the same NECD layer.
+Keep a small customization layer on Aurora stable using the Universal Blue image template. No full Aurora fork or routine upstream source merges.
 
 ### How updates reach the clinic
 
@@ -56,15 +56,9 @@ The pilot PC (Intel Core i3-7100, 8 GB RAM) is below the CPU baseline and its UE
 - Windows 11 fonts from the requested pjobson/Microsoft-Fonts directory, NECD fonts from the private necd-fonts repo (added at build time; keep the image private), and Apple emoji as the default emoji font with fallback. See issue #12 for exact sources and font distribution/rendering checks.
 - Normal Aurora desktop utilities retained. No extra shared 3D imaging/design suite.
 
-## Living personal setup
-
-`ujust kevcops` applies Kevin's laptop setup: apps (Flatpak per-user from Flathub or a release bundle first, then RPMs layered live with rpm-ostree, then per-user installers; Homebrew for CLI and dev tools), NordVPN (layered live, no restart), the Figma font agent, plasma-themer on Catppuccin, the Orchis-dark title bar, the floating dock and top bar, and VSCodium in place of VS Code. It fetches the newest script from `main` each run, so personal changes don't need an OS update. The manifest is the top of [kevcops.sh](system_files/usr/share/necdos/kevcops/kevcops.sh).
-
-`ujust removekevcops` will reverse command-owned installations and settings using a persistent ledger, preserving preexisting resources, projects and personal settings/data. Removal is run manually; there is no automatic cleanup on shutdown.
+## Factory reset
 
 `ujust powerwash` is the factory reset: administrators (wheel group) only, requires the administrator password and typing the computer name, then starts a fresh setup on the same NECD OS image. Restart to finish. **It does not erase the disk:** the old files stay on it and can be read. Reinstall from the USB installer before a PC changes hands.
-
-Full DX and host VPN integration may require deployment/reboot transitions. Resolve these in issues #9–10 before promising immediate toggles. Shared fonts/apps remain after personal cleanup.
 
 ## Administrator setup
 
@@ -187,7 +181,7 @@ Tailscale is how an admin reaches a clinic PC without opening ports on the clini
 - **Persistence:** Tailscale state lives in `/var/lib/tailscale`, so it survives updates and rollbacks. `ujust powerwash` starts with an empty `/var`, so the machine has to join again. To remove a retired PC, delete it in the Tailscale admin console, and run `sudo tailscale logout` first if you can.
 - **Debugging:** `tailscale status`, `tailscale netcheck`, `sudo journalctl -u tailscaled`.
 - **Ownership:** keep at least two admins on the tailnet, and record who owns the Tailscale account and its auth-key rotation in the project docs so access isn't lost with one person.
-- NordVPN (from `ujust kevcops`) can conflict with Tailscale routing. Keep it off clinic machines.
+- NordVPN can conflict with Tailscale routing. Keep it off clinic machines.
 
 ## Custom `ujust` commands
 
@@ -199,7 +193,6 @@ NECD OS keeps Aurora's `ujust` commands (`ujust --choose` lists them) except whe
 | `ujust rebase-helper` (aliases `switch-stream`, `rollback-helper`) | **disabled** | Upstream can switch to any Universal Blue image; prints a notice instead |
 | `ujust changelogs` | **disabled** | Upstream shows Aurora's release notes; `ujust changelogs-fedora` still works |
 | `ujust aurora-cli`, `aurora-fonts`, `toggle-dinosaurs` | **hidden** | Aurora-specific extras |
-| `ujust kevcops` / `removekevcops` | in progress (#10) | Apply / manually reverse the personal setup |
 | `ujust setup-<office>` | planned (#14) | Apply an office profile (printers, scanners) from a private repo |
 
 Not changed and worth knowing: `ujust powerwash` (experimental; starts a fresh setup but does not erase the disk) is still available.
@@ -221,7 +214,6 @@ All branded files, the commands that regenerate them, and what must stay upstrea
 | 07 — Complete shared app provisioning and update paths | [#7](https://github.com/Northeast-Childrens-Dentistry/necdos/issues/7) |
 | 08 — Port and validate Bazzite Waydroid integration | [#8](https://github.com/Northeast-Childrens-Dentistry/necdos/issues/8) |
 | 09 — Prototype reversible Aurora developer tooling | [#9](https://github.com/Northeast-Childrens-Dentistry/necdos/issues/9) |
-| 10 — Implement living ujust kevcops and removekevcops | [#10](https://github.com/Northeast-Childrens-Dentistry/necdos/issues/10) |
 | 10b — Add shared Windows/NECD fonts and Apple emoji default | [#12](https://github.com/Northeast-Childrens-Dentistry/necdos/issues/12) |
 | 11 — Pilot installation, clinical workflows, updates and rollback | [#13](https://github.com/Northeast-Childrens-Dentistry/necdos/issues/13) |
 | 12 — Roll out NECD OS and isolate future CarestackOS profile | [#14](https://github.com/Northeast-Childrens-Dentistry/necdos/issues/14) |

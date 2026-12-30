@@ -112,10 +112,7 @@ jq -n --arg base "$BASE_IMAGE" '{name: "NECD OS", stage: "foundation", base: $ba
   > /usr/share/necdos/release.json
 chmod 0644 /usr/share/necdos/release.json
 
-# Papirus icons: plasma-themer (run by `ujust kevcops`) only reads them from /usr/share/icons.
-dnf5 install -y --setopt=install_weak_deps=False papirus-icon-theme
-
-# GitHub CLI: `ujust necd-box` and `ujust kevcops` sign in with `gh auth login` to fetch from private NECD repos.
+# GitHub CLI: `ujust necd-box` signs in with `gh auth login` to fetch from a private NECD repo.
 dnf5 install -y --setopt=install_weak_deps=False gh
 
 # Boot splash: Aurora's bgrt theme shows spinner/watermark.png at the bottom; system_files replaced it with
@@ -204,17 +201,11 @@ if [[ -d /usr/share/fonts/necd ]]; then
 else
   echo "Building without the NECD fonts (see necd-fonts)." >&2
 fi
-# ujust kevcops / removekevcops (personal setup)
-test -d /usr/share/icons/Papirus
-test -x /usr/libexec/necd/kevcops
-grep -q "GIT_ASKPASS=/bin/false" /usr/libexec/necd/kevcops   # no GitHub password prompt (KDE GUI askpass)
-bash -n /usr/share/necdos/kevcops/kevcops.sh
-test -s /usr/share/necdos/kevcops/layout.js
-test -s /usr/share/necdos/kevcops/assets/aurorae/Orchis-dark/metadata.desktop
-ujust --summary | tr ' ' '\n' | grep -qx kevcops
-ujust --summary | tr ' ' '\n' | grep -qx removekevcops
 # The screen locks by itself and users can't turn that off ([$i] makes a KDE setting read-only).
 grep -qxF 'Autolock[$i]=true' /usr/share/kde-settings/kde-profile/default/xdg/kscreenlockerrc
+# No personal setup and no per-user AI assistant on clinic PCs.
+if ujust --summary | tr ' ' '\n' | grep -qxE 'kevcops|removekevcops'; then exit 1; fi
+test ! -e /usr/share/ublue-os/user-setup.hooks.d/60-necd-claude-code.sh
 # ujust necd-box (connects to the NECD mini PC); its installer expects these in the image.
 test -x /usr/libexec/necd/necd-box
 ujust --summary | tr ' ' '\n' | grep -qx necd-box

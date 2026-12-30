@@ -1,7 +1,7 @@
 #!/bin/bash
 # Shared apps: Google Chrome RPM (+ default browser) and build-time checks.
 # Flatpaks (Krita, Zoom, Brave, Firefox, LibreOffice, Bottles, Thunderbird, Media Writer) ship as system_files
-# preinstall.d entries; Claude Code is installed per user at login (user-setup hook).
+# preinstall.d entries.
 set -euo pipefail
 
 # --- Google Chrome (repo enabled only for this install) ---
@@ -54,7 +54,6 @@ done
 # The installer's kickstart (disk_config/iso-kde.toml) runs `flatpak preinstall` so these are there before first start.
 flatpak preinstall --help >/dev/null 2>&1 || fail "flatpak preinstall command"
 grep -q 'org.mozilla.thunderbird_esr' /usr/share/flatpak/preinstall.d/thunderbird.preinstall || fail "Thunderbird ESR preinstall"
-[[ -x /usr/share/ublue-os/user-setup.hooks.d/60-necd-claude-code.sh ]] || fail "Claude Code login hook"
 for a in writer calc impress; do
     grep -q "org.libreoffice.LibreOffice.$a.desktop" /usr/share/kde-settings/kde-profile/default/xdg/kicker-extra-favoritesrc ||
         fail "LibreOffice $a favorite"

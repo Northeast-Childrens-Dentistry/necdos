@@ -43,6 +43,7 @@ NECD OS inherits [Aurora's requirements](https://docs.getaurora.dev/guides/syste
 
 - x86_64 (Intel/AMD) CPU, 2 GHz quad core or better
 - UEFI firmware (CSM/Legacy boot will not work)
+- TPM 2.0, turned on (the installer stops without it)
 - 4 GB RAM minimum, 8 GB or more recommended
 - SSD with at least 40 GB free for updates (an HDD works but updates are slow)
 
@@ -70,6 +71,14 @@ hostnamectl                                  # confirm "Static hostname"
 ```
 
 `ujust powerwash` asks for this name, so set it first. Reboot or log out and in to see it everywhere.
+
+## Disk encryption
+
+The installer always encrypts the disk (LUKS2). It stops if the PC has no TPM 2.0, starts in Legacy mode, or ends up with an unencrypted disk, more than one disk, or old partitions. The TPM unlocks the disk at startup, so nobody types a password and the 2 a.m. update restart still works.
+
+After the first start, an administrator runs `ujust disk-recovery-key`. It shows a recovery key once (save it in the password manager) and ties automatic unlock to the PC's Secure Boot state. Run it again whenever the PC asks for the recovery key at startup; each run cancels the older key.
+
+Encryption is set up at install time, so always use a USB installer built from the current `main`. It protects a disk that is removed, lost or thrown away; PCs still need to be kept physically secure.
 
 ## Make an installer ISO and test it in a VM
 
@@ -106,15 +115,17 @@ Any VM app that boots with **UEFI** works. On Fedora: `sudo dnf install @virtual
 
 - 2 or more CPUs, 4 GB RAM or more, a 64 GB disk
 - **Firmware: UEFI**. In Virtual Machine Manager, tick "Customize configuration before install", then under Overview set Firmware to UEFI. Legacy BIOS will not boot.
+- **TPM: version 2.0**. In Virtual Machine Manager: **Add Hardware → TPM**, type Emulated, version 2.0. The installer stops without it.
 
 In the installer:
 
-1. On **Installation Summary**, open each item marked with a warning: **User Creation** (create the administrator account), **Time & Date** (check the time zone, then Done), and **Installation Destination** if marked (select the disk, then Done).
+1. On **Installation Summary**, open each item marked with a warning: **User Creation** (create the administrator account), **Time & Date** (check the time zone, then Done), and **Installation Destination** (select one disk, leave **Encrypt my data** ticked, Done, then **Save Passphrase** without changing it).
 2. Click **Begin Installation**. It takes about 20 minutes. Then click **Reboot System**.
 
 What a good test shows:
 
 - The first-run setup appears: Begin Setup, then Language, Keyboard, theme, computer name and time zone, then Finish.
+- It starts without asking for a disk passphrase.
 - The login screen shows the NECD wallpaper and the account you created. Log in.
 - The desktop shows the NECD doodle wallpaper, the Welcome Center, and a taskbar with Chrome, CareStack, Files and Discover.
 

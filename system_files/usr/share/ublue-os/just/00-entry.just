@@ -55,6 +55,16 @@ powerwash:
     sudo bootc install reset --experimental
     echo "Reset prepared. Restart the computer to finish."
 
+# Show a new recovery key for this computer's encrypted disk; the old key stops working (administrators only)
+disk-recovery-key:
+    #!/usr/bin/bash
+    set -eu
+    if ! id -nG | tr ' ' '\n' | grep -qx wheel; then
+        echo "Only an administrator can do this. Ask your administrator."
+        exit 1
+    fi
+    sudo /usr/libexec/necd/disk-recovery-key
+
 # Install Microsoft's Arial and Times New Roman on this computer (downloads them; administrators only)
 install-ms-fonts:
     #!/usr/bin/bash

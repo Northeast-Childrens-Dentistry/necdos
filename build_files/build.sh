@@ -13,11 +13,18 @@ rm -f /usr/share/backgrounds/default.jxl /usr/share/backgrounds/default-dark.jxl
 
 cp -avf /ctx/system_files/. /
 # Wallpapers (and backgrounds/default*.jxl) come from their own repo, which Windows PCs also use.
-# Renovate bumps the tag when a new release of that repo is published.
-# renovate: datasource=github-tags depName=Northeast-Childrens-Dentistry/necd-wallpapers
-NECD_WALLPAPERS=v1.0.0
-curl -fsSL --retry 3 "https://github.com/Northeast-Childrens-Dentistry/necd-wallpapers/archive/refs/tags/${NECD_WALLPAPERS}.tar.gz" |
-  tar -xz -C /usr/share --strip-components=2 --wildcards '*/share/'
+# Pinned by hand to a reviewed commit and its checksum; only the wallpaper folders are copied into the image.
+# To update: set the new release's commit, then the sha256sum of the same archive URL.
+NECD_WALLPAPERS=c26126c86a42fddf20ac138e40aa23949e6bfd4b   # v1.0.0
+NECD_WALLPAPERS_SHA256=aeb56cfd0307f828340f269c36bf4e72cb53f2512d21839c6417576b335a8e6e
+curl -fsSL --retry 3 -o /tmp/wallpapers.tar.gz \
+  "https://github.com/Northeast-Childrens-Dentistry/necd-wallpapers/archive/${NECD_WALLPAPERS}.tar.gz"
+echo "${NECD_WALLPAPERS_SHA256}  /tmp/wallpapers.tar.gz" | sha256sum -c -
+mkdir /tmp/wallpapers
+tar -xzf /tmp/wallpapers.tar.gz -C /tmp/wallpapers --strip-components=2 --no-same-owner --wildcards '*/share/'
+cp -r /tmp/wallpapers/wallpapers/. /usr/share/wallpapers/
+cp /tmp/wallpapers/backgrounds/default.jxl /tmp/wallpapers/backgrounds/default-dark.jxl /usr/share/backgrounds/
+rm -rf /tmp/wallpapers /tmp/wallpapers.tar.gz
 bash /ctx/apps.sh
 # Packages installed above (e.g. KDE apps on Fedora 45) bring stock wallpapers back; keep only NECD art.
 find /usr/share/wallpapers -mindepth 1 -maxdepth 1 ! -name Aurora ! -name 'NECD-*' -exec rm -rf {} +
@@ -194,6 +201,8 @@ if [[ -d /usr/share/fonts/necd ]]; then
 else
   echo "Building without the NECD fonts (see necd-fonts)." >&2
 fi
+# The screen locks by itself and users can't turn that off ([$i] makes a KDE setting read-only).
+grep -qxF 'Autolock[$i]=true' /usr/share/kde-settings/kde-profile/default/xdg/kscreenlockerrc
 # No personal setup and no per-user AI assistant on clinic PCs.
 if ujust --summary | tr ' ' '\n' | grep -qxE 'kevcops|removekevcops'; then exit 1; fi
 test ! -e /usr/share/ublue-os/user-setup.hooks.d/60-necd-claude-code.sh

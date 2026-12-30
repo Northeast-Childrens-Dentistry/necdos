@@ -19,7 +19,7 @@ Keep a small customization layer on Aurora stable using the Universal Blue image
 | `testing-*` | A `main` build before checks finish | Nobody |
 | `candidate-*` | Feature work dispatched from a branch | Admin testing (VM, USB) |
 
-- The Aurora base is pinned by digest in `Containerfile`. Renovate proposes a new digest 5 days after Aurora publishes it and merges it if the PR build passes.
+- The Aurora base is pinned by digest in `Containerfile`. Renovate proposes a new digest 5 days after Aurora publishes it and merges it if the PR build passes. The build checks Aurora's signature (`aurora.pub`) first.
 - Every push to `main` builds `testing`, signs it, verifies the signature, boot-tests it in a VM, then retags the same digest as `stable`. Any failure leaves `stable` unchanged.
 - Run a rebuild by hand: `gh workflow run build.yml --ref main`. Publish a candidate: `gh workflow run build.yml --ref <branch>` and approve the `candidate` deployment.
 - Failures open an `update-failure` issue; `stable` lagging Aurora by 14 days past the soak opens `update-stale`; healthchecks.io emails if the daily heartbeat stops.
@@ -58,7 +58,7 @@ The pilot PC (Intel Core i3-7100, 8 GB RAM) is below the CPU baseline and its UE
 
 ## Factory reset
 
-`ujust powerwash` is the factory reset: administrators (wheel group) only, requires the administrator password and typing the computer name, then erases all users' data and settings (everything under /var/home) while keeping the NECD OS image. Restart to finish.
+`ujust powerwash` is the factory reset: administrators (wheel group) only, requires the administrator password and typing the computer name, then starts a fresh setup on the same NECD OS image. Restart to finish. **It does not erase the disk:** the old files stay on it and can be read. Reinstall from the USB installer before a PC changes hands.
 
 ## Administrator setup
 
@@ -73,15 +73,15 @@ hostnamectl                                  # confirm "Static hostname"
 
 ## Make an installer ISO and test it in a VM
 
-The repository is private, so GitHub can't hand out the multi-GB ISO. Build it on your own PC. The ISO always installs the current `stable` image, and the installed PC then follows `stable` updates.
+The code is public but the image is private, and the ISO contains the image, so GitHub must not hand it out. Build it on your own PC. The ISO always installs the current `stable` image, and the installed PC then follows `stable` updates.
 
 ### 1. What you need
 
 - A Linux PC (Fedora, Aurora or NECD OS), x86_64, with `sudo`, internet and about 30 GB free.
 - A GitHub account with access to the Northeast-Childrens-Dentistry organization. Ask Kevin to add you.
-- The tools `git`, `just`, `podman` and `gh`:
-  - Fedora: `sudo dnf install git just podman gh`
-  - NECD OS or Aurora: `git`, `just` and `podman` are already there; install `gh` with `brew install gh`.
+- The tools `git`, `just`, `podman`, `jq`, `gh` and `cosign` (it checks the NECD signature before building):
+  - Fedora: `sudo dnf install git just podman jq gh`, then install [cosign](https://docs.sigstore.dev/cosign/system_config/installation/).
+  - NECD OS or Aurora: install whichever is missing with `brew install gh cosign`.
 
 ### 2. Sign in to GitHub (once)
 
@@ -161,11 +161,11 @@ You can also pick the previous entry in the boot menu (GRUB) at startup for a on
 `bootc rollback` returns to the old image, but the machine will stage the bad `stable` again on its next update. To hold a machine on a known-good release until a fix ships, pin it to a dated tag:
 
 ```bash
-sudo bootc switch ghcr.io/northeast-childrens-dentistry/necdos:stable-YYYYMMDD
+sudo bootc switch --enforce-container-sigpolicy ghcr.io/northeast-childrens-dentistry/necdos:stable-YYYYMMDD
 systemctl reboot
 ```
 
-Return to normal tracking with `sudo bootc switch ghcr.io/northeast-childrens-dentistry/necdos:stable`.
+Return to normal tracking with `sudo bootc switch --enforce-container-sigpolicy ghcr.io/northeast-childrens-dentistry/necdos:stable`.
 
 If many PCs are affected, fix the cause instead of rolling each one back: revert the commit on `main` and let the pipeline publish a new `stable`. Open an issue describing what broke either way.
 
@@ -178,7 +178,7 @@ Tailscale is how an admin reaches a clinic PC without opening ports on the clini
 - **Join a machine:** `sudo tailscale up --ssh --hostname=necd-<room-or-name>`, then approve the login in the browser. For unattended setup, generate a **reusable, tagged auth key** in the Tailscale admin console and paste it on the machine. Never commit keys to this repo or bake them into the image.
 - **Tag clinic PCs** (for example `tag:necd-clinic`) so their node keys don't expire and access is governed by ACLs, not by whichever person logged in. Keep admin devices on a separate tag and only allow admin → clinic SSH.
 - **SSH:** with `--ssh`, use `tailscale ssh <hostname>`; no keys to distribute. Restrict who may do this in the tailnet's ACL.
-- **Persistence:** Tailscale state lives in `/var/lib/tailscale`, so it survives updates and rollbacks. `ujust powerwash` only erases `/var/home`, so the machine stays on the tailnet. To remove a retired PC, delete it in the Tailscale admin console, and run `sudo tailscale logout` first if you can.
+- **Persistence:** Tailscale state lives in `/var/lib/tailscale`, so it survives updates and rollbacks. `ujust powerwash` starts with an empty `/var`, so the machine has to join again. To remove a retired PC, delete it in the Tailscale admin console, and run `sudo tailscale logout` first if you can.
 - **Debugging:** `tailscale status`, `tailscale netcheck`, `sudo journalctl -u tailscaled`.
 - **Ownership:** keep at least two admins on the tailnet, and record who owns the Tailscale account and its auth-key rotation in the project docs so access isn't lost with one person.
 - NordVPN can conflict with Tailscale routing. Keep it off clinic machines.
@@ -195,7 +195,7 @@ NECD OS keeps Aurora's `ujust` commands (`ujust --choose` lists them) except whe
 | `ujust aurora-cli`, `aurora-fonts`, `toggle-dinosaurs` | **hidden** | Aurora-specific extras |
 | `ujust setup-<office>` | planned (#14) | Apply an office profile (printers, scanners) from a private repo |
 
-Not changed and worth knowing: `ujust powerwash` (experimental factory reset) is still available.
+Not changed and worth knowing: `ujust powerwash` (experimental; starts a fresh setup but does not erase the disk) is still available.
 
 ## Branding
 

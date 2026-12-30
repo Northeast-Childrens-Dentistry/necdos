@@ -35,7 +35,6 @@ Describes `main` after PRs #20 (branding), #21 (boot splash) and #22 (identity/t
 | `image-template.env` | `IMAGE_NAME`, `REPO_ORGANIZATION`, `IMAGE_DESC`, `IMAGE_KEYWORDS`, `IMAGE_LOGO_URL`, `DEFAULT_TAG` |
 | `build_files/build.sh` | os-release `sed` block (`NAME`, `PRETTY_NAME`, `DEFAULT_HOSTNAME`, `CPE_NAME`, `LOGO`); `image-info.json` `jq` block (name, vendor, ref, tag); `release.json` text; end-of-file check lines that grep the name |
 | `disk_config/iso-kde.toml`, `disk_config/disk.toml` | `bootc switch ... ghcr.io/<org>/<image>:candidate` |
-| `.github/workflows/build-disk.yml` | `DEFAULT_TAG` (image name comes from the repository name) |
 | Repository name | `IMAGE_NAME` in the workflows is the repo name; keep it equal to `IMAGE_NAME` above |
 
 ### 2. Trust (signing) — new key per brand
@@ -49,7 +48,7 @@ Describes `main` after PRs #20 (branding), #21 (boot splash) and #22 (identity/t
 ### 3. Wallpapers, lock screen, first-boot
 | File | What to change |
 | --- | --- |
-| `/usr/share/wallpapers/NECD-<Name>/`, `Aurora/` (name must stay: first boot hard-codes it) and `/usr/share/backgrounds/default*.jxl` | not in this repo: `build.sh` copies `share/` from the release of [necd-wallpapers](https://github.com/Northeast-Childrens-Dentistry/necd-wallpapers) named in `NECD_WALLPAPERS`. The generator, the approved art and one-off wallpapers (`make-wallpapers.py add`) live there; publish a release and Renovate bumps the tag here |
+| `/usr/share/wallpapers/NECD-<Name>/`, `Aurora/` (name must stay: first boot hard-codes it) and `/usr/share/backgrounds/default*.jxl` | not in this repo: `build.sh` copies `share/` from the release of [necd-wallpapers](https://github.com/Northeast-Childrens-Dentistry/necd-wallpapers) pinned by commit and checksum in `NECD_WALLPAPERS`. The generator, the approved art and one-off wallpapers (`make-wallpapers.py add`) live there; publish a release, then update the commit and checksum here |
 | `system_files/usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop/contents/plasmoidsetupscripts/org.kde.plasma.folder.js` | path of the new-user default wallpaper |
 | `system_files/usr/share/kde-settings/kde-profile/default/xdg/kscreenlockerrc`, `system_files/usr/lib/plasmalogin/defaults.conf` | lock screen and login wallpaper (`Image=`, `PreviewImage=`) |
 | `build_files/build.sh` (first block) | wallpaper folder names removed/checked |

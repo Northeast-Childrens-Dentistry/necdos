@@ -28,7 +28,7 @@ changelogs:
     #!/usr/bin/bash
     echo "No changelog is published. Use: ujust changelogs-fedora"
 
-# Factory reset (administrators only): erase all user data and settings, keep the NECD OS image
+# Start over with a fresh setup (administrators only). Does NOT securely erase: old files stay on the disk
 powerwash:
     #!/usr/bin/bash
     set -eu
@@ -38,11 +38,13 @@ powerwash:
     fi
     host=$(hostname)
     cat <<EOF
-    WARNING: this will ERASE this computer.
-      Erased: every user's files and data (everything under /var/home), all
-              settings, installed apps, and saved passwords or logins.
-      Kept:   the NECD OS system itself.
-    This cannot be undone. Back up anything you need first.
+    WARNING: this starts this computer over with a fresh setup.
+      Every user account, file, setting, app and saved login will be gone from
+      the new setup. Back up anything you need first.
+
+      This does NOT erase the disk. The old files, including any patient data,
+      can still be read from it. Before this computer is sold, given away or
+      moved to someone else, reinstall NECD OS from the USB installer instead.
     EOF
     read -rp "Type the computer name ($host) to continue: " answer
     if [ "$answer" != "$host" ]; then

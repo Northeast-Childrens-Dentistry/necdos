@@ -79,8 +79,8 @@ done
 # --- CareStack Desktop: Electron wrapper (app code in system_files/usr/lib/carestack-desktop/app) ---
 # Fedora has no Electron package, so ship the upstream runtime, checked against its published SHA256.
 # ponytail: pinned by hand; bump ELECTRON_VERSION + SHA from the release's SHASUMS256.txt for security fixes.
-ELECTRON_VERSION=45.7.0
-ELECTRON_SHA256=12d485d751fd7b301898d7186704f8826e639d9d246be12edc7f3bb0090e768d
+ELECTRON_VERSION=45.8.2
+ELECTRON_SHA256=fac4e412c83c71d4fe78c098aba46486db84e76e7511bce28dfe914ee2c737a3
 dnf5 install -y --setopt=install_weak_deps=False unzip
 curl -fL --retry 3 -o /tmp/electron.zip \
     "https://github.com/electron/electron/releases/download/v${ELECTRON_VERSION}/electron-v${ELECTRON_VERSION}-linux-x64.zip"

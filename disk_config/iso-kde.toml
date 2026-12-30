@@ -2,6 +2,59 @@
 contents = """
 lang en_US.UTF-8
 keyboard --vckeymap=us --xlayouts='us'
+
+# Disk encryption is mandatory: every step below stops the install instead of leaving a PC unencrypted.
+%include /tmp/necd-disk.ks
+%pre --erroronfail
+set -eu
+# The installer has no window yet, and shows only a crash report if this script fails: use an empty screen.
+stop() {
+  exec <>/dev/tty8 >&0 2>&0
+  chvt 8
+  printf '\\033c\\n  NECD OS cannot be installed on this PC yet.\\n\\n  %s\\n\\n  Nothing on this PC was changed. Press Enter to restart.\\n' "$1"
+  read -r _
+  reboot -f
+  exit 1
+}
+[ -d /sys/firmware/efi ] ||
+  stop "It started in Legacy/BIOS mode. In the PC's setup screen, turn on UEFI and turn off Legacy/CSM."
+[ "$(cat /sys/class/tpm/tpm0/tpm_version_major 2>/dev/null)" = 2 ] ||
+  stop "No TPM 2.0 was found. In the PC's setup screen, turn on the TPM (also called PTT, fTPM or Security Device)."
+# A throwaway passphrase, only in the installer's memory. The TPM replaces it at the end of the install.
+umask 077
+mkdir -p /run/necd-install
+pass=$(cat /proc/sys/kernel/random/uuid)$(cat /proc/sys/kernel/random/uuid)
+[ ${#pass} = 72 ]
+printf %s "$pass" > /run/necd-install/passphrase
+echo "autopart --type=btrfs --encrypted --luks-version=luks2 --passphrase=$pass" > /tmp/necd-disk.ks
+%end
+
+# The person installing can still change the disk choices, so check the result before copying anything.
+%pre-install --erroronfail
+stop() { printf '%s\\nStart the installer again: %s\\n' "$1" "$2"; exit 1; }
+root=$(findmnt -nvo SOURCE /mnt/sysimage)
+status=$(cryptsetup status "$root" 2>/dev/null)
+echo "$status" | grep -q 'type: *LUKS2' ||
+  stop "The disk is not encrypted." "leave 'Encrypt my data' ticked."
+[ "$(btrfs filesystem show /mnt/sysimage | grep -c devid)" = 1 ] ||
+  stop "NECD OS must be on one disk." "pick a single disk."
+part=$(echo "$status" | awk '$1 == "device:" {print $2}')
+cryptsetup open --test-passphrase --key-file /run/necd-install/passphrase "$part" ||
+  stop "The disk encryption passphrase was changed." "leave the passphrase as it is and click Save Passphrase."
+[ "$(lsblk -nro TYPE "/dev/$(lsblk -ndo PKNAME "$part")" | grep -cx part)" = 3 ] ||
+  stop "Old partitions are still on the disk and could hold patient data." "tick Free up space, then click Delete all."
+%end
+
+# Let the TPM unlock the disk, then remove the throwaway passphrase. Not tied to Secure Boot yet:
+# `ujust disk-recovery-key` does that after the first start, when the PC runs from its own disk.
+%post --erroronfail
+set -euo pipefail
+disk=$(cryptsetup status "$(findmnt -nvo SOURCE /sysroot)" | awk '$1 == "device:" {print $2}')
+PASSWORD=$(cat /run/necd-install/passphrase) systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs= --wipe-slot=password "$disk"
+rm -f /run/necd-install/passphrase
+cryptsetup open --test-passphrase --token-only "$disk"
+%end
+
 %post
 bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry ghcr.io/northeast-childrens-dentistry/necdos:stable
 # Shared Flatpaks (Firefox, Brave, Zoom, LibreOffice, Krita, Bottles, Thunderbird, Media Writer:

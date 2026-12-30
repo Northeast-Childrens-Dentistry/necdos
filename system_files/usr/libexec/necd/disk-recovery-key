@@ -1,0 +1,41 @@
+#!/usr/bin/bash
+# Runs as root from `ujust disk-recovery-key`. Makes a new recovery key (cancelling the old one), then ties
+# automatic unlock to this PC's TPM and Secure Boot state (PCR 7). Run it after the first start, and again
+# whenever a firmware or motherboard change makes the PC ask for the recovery key at startup.
+set -euo pipefail
+
+root=$(findmnt -nvo SOURCE /sysroot)
+disk=$(cryptsetup status "$root" 2>/dev/null | awk '$1 == "device:" {print $2}')
+if [[ -z $disk ]]; then
+    echo "This disk is NOT encrypted. Reinstall NECD OS from the current USB installer to encrypt it." >&2
+    exit 1
+fi
+
+# Normally the TPM authorizes the change. If it can't unlock this disk any more, ask for the current recovery key.
+unlock=()
+if cryptsetup open --test-passphrase --token-only "$disk" </dev/null &>/dev/null; then
+    unlock=(--unlock-tpm2-device=auto)
+else
+    read -rp "The TPM can't unlock this disk. Type the CURRENT recovery key: " PASSWORD
+    export PASSWORD
+fi
+key=$(systemd-cryptenroll "${unlock[@]}" --recovery-key --wipe-slot=recovery "$disk" 2>/dev/null) || key=
+[[ $key =~ ^[a-z]{8}(-[a-z]{8}){7}$ ]] || { echo "Could not make a recovery key. Nothing was changed." >&2; exit 1; }
+
+cat <<EOF
+
+Recovery key for $(hostname):
+
+    $key
+
+Save it in the clinic's password manager under this computer's name NOW. It is shown only once,
+and any older recovery key for this computer no longer works.
+
+EOF
+until [[ ${answer:-} == saved ]]; do read -rp "Type saved when it is stored: " answer; done
+
+# Wipe first: with a replaced TPM, enrolling over the old entry does nothing ("already enrolled").
+systemd-cryptenroll --wipe-slot=tpm2 "$disk" >/dev/null
+PASSWORD=$key systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 "$disk" >/dev/null
+cryptsetup open --test-passphrase --token-only "$disk"
+echo "Done. The disk is encrypted and unlocks by itself on this computer."

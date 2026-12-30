@@ -207,8 +207,9 @@ grep -qxF 'Autolock[$i]=true' /usr/share/kde-settings/kde-profile/default/xdg/ks
 if ujust --summary | tr ' ' '\n' | grep -qxE 'kevcops|removekevcops'; then exit 1; fi
 test ! -e /usr/share/ublue-os/user-setup.hooks.d/60-necd-claude-code.sh
 # Disk encryption: the initramfs must be able to unlock with the TPM, and admins need the recovery key command.
+MODULES=$(lsinitrd -m "$INITRAMFS")   # not piped into `grep -q`: it stops reading early and pipefail calls that a failure
 for m in systemd-cryptsetup tpm2-tss; do
-  lsinitrd -m "$INITRAMFS" | grep -qx "$m" || { echo "initramfs lacks $m" >&2; exit 1; }
+  grep -qx "$m" <<<"$MODULES" || { echo "initramfs lacks $m" >&2; exit 1; }
 done
 test -x /usr/libexec/necd/disk-recovery-key
 ujust --summary | tr ' ' '\n' | grep -qx disk-recovery-key
